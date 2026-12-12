@@ -1,25 +1,284 @@
-:root {
+/*
+ * Color themes. Every color the app draws comes from these tokens, chosen by the
+ * data-palette attribute that src/theme.js sets on <html>. Palettes are scoped to
+ * any element carrying data-palette (not only <html>) so the theme picker's swatches
+ * can preview each palette in place. Each palette sets every token for that reason:
+ * a swatch nested in another palette must not inherit its colors.
+ * Blush is the default and keeps the original look when nothing is saved.
+ */
+:root,
+[data-palette="blush"] {
   --bg-top: #fffafd;
   --bg-mid: #fdf1f6;
   --bg-bot: #fae6ef;
   --surface: #ffffff;
-  --surface-blush: #fff6fa;
+  --surface-tint: #fff6fa;
   --surface-gold: #fdf6ee;
   --ink: #351525;
   --ink-body: #4d2638;
   --ink-muted: #8f5670;
   --border: #efd2df;
   --border-strong: #dfa6be;
-  --rose: #c92a68;
-  --rose-bright: #e05288;
-  --rose-deep: #9c2354;
-  --rose-soft: #fbe4ee;
+  --border-soft: #ecc6d7;
+  --accent: #c92a68;
+  --accent-bright: #e05288;
+  --accent-deep: #9c2354;
+  --accent-soft: #fbe4ee;
+  --accent-rgb: 201, 42, 104;
+  --on-accent: #ffffff;
   --gold: #b8823b;
+  --gold-bright: #d9a75c;
   --gold-deep: #9c6823;
   --gold-border: #e8cfa8;
-  --shadow: 0 6px 20px rgba(155, 55, 98, 0.08);
+  --shadow-rgb: 155, 55, 98;
+  --overlay-rgb: 53, 21, 37;
+  --nav-bg: rgba(255, 250, 253, 0.96);
+  --done-bg: linear-gradient(135deg, #fff5f9 0%, #fef0f6 100%);
+  --done-border: #df95b5;
+  --toast-fg: #fff9fc;
+  --hero-border: #e7b9cd;
+  --hero-shadow-rgb: 140, 45, 86;
+  --hero-tag: #ffd9e8;
+  --hero-scrim-rgb: 45, 16, 32;
+  --scrim-rgb: 40, 14, 28;
+  --art-role1: linear-gradient(135deg, #591c39 0%, #b5386e 60%, #e89bb8 100%);
+  --art-role2: linear-gradient(135deg, #3c1e30 0%, #9e3d6c 55%, #e6aa9c 100%);
+  --art-role3: linear-gradient(135deg, #421c2a 0%, #8c3255 50%, #d4a36a 100%);
+  --art-all: linear-gradient(135deg, #2f1426 0%, #7d2853 55%, #dc8fb5 100%);
+  /* Blush's pinned banner uses its own slightly different gradients; other palettes reuse --art-*. */
+  --hero-role1: linear-gradient(135deg, #591c39 0%, #b5386e 60%, #e89bb8 100%);
+  --hero-role2: linear-gradient(135deg, #3a1d2e 0%, #9b3b6a 50%, #e4a598 100%);
+  --hero-role3: linear-gradient(135deg, #3d1b28 0%, #853051 48%, #cfa06b 100%);
+  --hero-all: linear-gradient(135deg, #2d1424 0%, #73234b 52%, #d88bb2 100%);
+  /* Browser and phone status bar tint, read by src/theme.js into <meta name="theme-color">. */
+  --chrome-color: #c92a68;
+}
+
+/*
+ * Tokens derived from a palette. A custom property's var() resolves on the element
+ * that declares it, so these are declared again on every palette-scoped element.
+ */
+:root,
+[data-palette] {
+  --accent-text: var(--accent);
+  --cover-pill-fg: var(--accent-deep);
+  --shadow: 0 6px 20px rgba(var(--shadow-rgb), 0.08);
+}
+
+[data-palette]:not([data-palette="blush"]) {
+  --hero-role1: var(--art-role1);
+  --hero-role2: var(--art-role2);
+  --hero-role3: var(--art-role3);
+  --hero-all: var(--art-all);
+}
+
+[data-palette="stone"],
+[data-palette="ocean"],
+[data-palette="sage"],
+[data-palette="lavender"] {
+  --surface: #ffffff;
+  --surface-gold: #fdf6ee;
+  --on-accent: #ffffff;
+  --gold: #b8823b;
+  --gold-bright: #d9a75c;
+  --gold-deep: #9c6823;
+  --gold-border: #e8cfa8;
+}
+
+[data-palette="stone"] {
+  --bg-top: #fbfaf8;
+  --bg-mid: #f4f2ee;
+  --bg-bot: #ebe8e2;
+  --surface-tint: #f7f5f1;
+  --ink: #23211d;
+  --ink-body: #3b3833;
+  --ink-muted: #6b665d;
+  --border: #e4e0d8;
+  --border-strong: #c6bfb3;
+  --border-soft: #d9d3c9;
+  --accent: #45413b;
+  --accent-bright: #6b665e;
+  --accent-deep: #2e2b27;
+  --accent-soft: #ebe7e0;
+  --accent-rgb: 69, 65, 59;
+  --shadow-rgb: 60, 52, 40;
+  --overlay-rgb: 35, 33, 29;
+  --nav-bg: rgba(251, 250, 248, 0.96);
+  --done-bg: linear-gradient(135deg, #f6f4f0 0%, #efece6 100%);
+  --done-border: #b9b1a4;
+  --toast-fg: #fbfaf8;
+  --hero-border: #d4cec4;
+  --hero-shadow-rgb: 50, 44, 36;
+  --hero-tag: #eee8de;
+  --hero-scrim-rgb: 22, 20, 18;
+  --scrim-rgb: 22, 20, 18;
+  --art-role1: linear-gradient(135deg, #2b2925 0%, #5f5a52 60%, #b8b0a3 100%);
+  --art-role2: linear-gradient(135deg, #2e2a27 0%, #6d6152 55%, #c8b79f 100%);
+  --art-role3: linear-gradient(135deg, #262826 0%, #545f59 50%, #a8b2a5 100%);
+  --art-all: linear-gradient(135deg, #1e1d1b 0%, #494642 55%, #a6a098 100%);
+  --chrome-color: #45413b;
+}
+
+[data-palette="ocean"] {
+  --bg-top: #f8fbff;
+  --bg-mid: #eef4fc;
+  --bg-bot: #e2ecf8;
+  --surface-tint: #f3f7fd;
+  --ink: #13233a;
+  --ink-body: #2b3d56;
+  --ink-muted: #4d6684;
+  --border: #d5e1ef;
+  --border-strong: #a8c0dd;
+  --border-soft: #c5d6ea;
+  --accent: #1f63c4;
+  --accent-bright: #3b84e3;
+  --accent-deep: #174b98;
+  --accent-soft: #deeafa;
+  --accent-rgb: 31, 99, 196;
+  --shadow-rgb: 35, 80, 140;
+  --overlay-rgb: 19, 35, 58;
+  --nav-bg: rgba(248, 251, 255, 0.96);
+  --done-bg: linear-gradient(135deg, #f2f7ff 0%, #e9f1fc 100%);
+  --done-border: #8db2e2;
+  --toast-fg: #f7faff;
+  --hero-border: #b8cee8;
+  --hero-shadow-rgb: 30, 70, 130;
+  --hero-tag: #d6e7fb;
+  --hero-scrim-rgb: 10, 22, 40;
+  --scrim-rgb: 10, 22, 40;
+  --art-role1: linear-gradient(135deg, #0f2747 0%, #1f5fae 60%, #8cbcef 100%);
+  --art-role2: linear-gradient(135deg, #12283c 0%, #237090 55%, #9dd2d4 100%);
+  --art-role3: linear-gradient(135deg, #1a2240 0%, #3a4fa0 50%, #a8b5ea 100%);
+  --art-all: linear-gradient(135deg, #0c1c32 0%, #1c4e8b 55%, #83ade5 100%);
+  --chrome-color: #1f63c4;
+}
+
+[data-palette="sage"] {
+  --bg-top: #f9fbf8;
+  --bg-mid: #f0f5ee;
+  --bg-bot: #e4ede1;
+  --surface-tint: #f3f7f1;
+  --ink: #172619;
+  --ink-body: #2e4232;
+  --ink-muted: #526a5a;
+  --border: #d8e3d4;
+  --border-strong: #a9c0a3;
+  --border-soft: #c7d8c2;
+  --accent: #3a7449;
+  --accent-bright: #559563;
+  --accent-deep: #2b5a37;
+  --accent-soft: #e0ecdc;
+  --accent-rgb: 58, 116, 73;
+  --shadow-rgb: 45, 90, 55;
+  --overlay-rgb: 23, 38, 25;
+  --nav-bg: rgba(249, 251, 248, 0.96);
+  --done-bg: linear-gradient(135deg, #f2f8f0 0%, #e9f2e6 100%);
+  --done-border: #98bc92;
+  --toast-fg: #f7fbf6;
+  --hero-border: #bcd2b7;
+  --hero-shadow-rgb: 40, 85, 50;
+  --hero-tag: #d9eed5;
+  --hero-scrim-rgb: 14, 28, 18;
+  --scrim-rgb: 14, 28, 18;
+  --art-role1: linear-gradient(135deg, #1a3223 0%, #3c774c 60%, #a6cda1 100%);
+  --art-role2: linear-gradient(135deg, #203029 0%, #4c7b6a 55%, #b6d4c4 100%);
+  --art-role3: linear-gradient(135deg, #29301b 0%, #697a38 50%, #cdc78c 100%);
+  --art-all: linear-gradient(135deg, #15251a 0%, #335d40 55%, #99c097 100%);
+  --chrome-color: #3a7449;
+}
+
+[data-palette="lavender"] {
+  --bg-top: #fcfaff;
+  --bg-mid: #f4f0fc;
+  --bg-bot: #eae3f8;
+  --surface-tint: #f8f5fe;
+  --ink: #241a39;
+  --ink-body: #3c2f55;
+  --ink-muted: #6b5c8c;
+  --border: #e2daf1;
+  --border-strong: #c1afe2;
+  --border-soft: #d6cbee;
+  --accent: #6942c0;
+  --accent-bright: #8866dc;
+  --accent-deep: #513298;
+  --accent-soft: #ebe3fa;
+  --accent-rgb: 105, 66, 192;
+  --shadow-rgb: 90, 60, 150;
+  --overlay-rgb: 36, 26, 57;
+  --nav-bg: rgba(252, 250, 255, 0.96);
+  --done-bg: linear-gradient(135deg, #f8f5fe 0%, #f0eafc 100%);
+  --done-border: #b7a1e5;
+  --toast-fg: #fbf9ff;
+  --hero-border: #d1c3ee;
+  --hero-shadow-rgb: 80, 50, 140;
+  --hero-tag: #e6dcfb;
+  --hero-scrim-rgb: 28, 18, 46;
+  --scrim-rgb: 28, 18, 46;
+  --art-role1: linear-gradient(135deg, #2a1a4a 0%, #6942c0 60%, #c1abf0 100%);
+  --art-role2: linear-gradient(135deg, #2d1c40 0%, #7b489c 55%, #d7afdf 100%);
+  --art-role3: linear-gradient(135deg, #1f1f45 0%, #4e51af 50%, #b2b6ee 100%);
+  --art-all: linear-gradient(135deg, #201537 0%, #5838a1 55%, #b7a0e9 100%);
+  --chrome-color: #6942c0;
+}
+
+[data-palette="midnight"] {
+  color-scheme: dark;
+  --bg-top: #10121a;
+  --bg-mid: #131624;
+  --bg-bot: #171a2b;
+  --surface: #1c2032;
+  --surface-tint: #22273d;
+  --surface-gold: #2a2519;
+  --ink: #eef0fa;
+  --ink-body: #cdd2ea;
+  --ink-muted: #99a1c2;
+  --border: #2c3250;
+  --border-strong: #444d78;
+  --border-soft: #394166;
+  --accent: #4f60e6;
+  --accent-bright: #6f7ff7;
+  --accent-deep: #b4bcff;
+  --accent-soft: #283060;
+  --accent-rgb: 79, 96, 230;
+  --on-accent: #ffffff;
+  --gold: #c8964a;
+  --gold-bright: #e0b470;
+  --gold-deep: #efc887;
+  --gold-border: #5a4a2e;
+  --shadow-rgb: 0, 0, 0;
+  --overlay-rgb: 0, 0, 0;
+  --nav-bg: rgba(16, 18, 26, 0.94);
+  --done-bg: linear-gradient(135deg, #252c52 0%, #20274a 100%);
+  --done-border: #4a57b8;
+  --toast-fg: #10121a;
+  --hero-border: #323a60;
+  --hero-shadow-rgb: 0, 0, 0;
+  --hero-tag: #d4daff;
+  --hero-scrim-rgb: 8, 10, 22;
+  --scrim-rgb: 8, 10, 22;
+  --art-role1: linear-gradient(135deg, #131a3d 0%, #3d4dc2 60%, #8e9bf4 100%);
+  --art-role2: linear-gradient(135deg, #15223a 0%, #2c6b98 55%, #89c4e4 100%);
+  --art-role3: linear-gradient(135deg, #211a3d 0%, #6648b5 50%, #bea6f0 100%);
+  --art-all: linear-gradient(135deg, #0e1230 0%, #34409c 55%, #8894ec 100%);
+  --chrome-color: #10121a;
+  /* Accent text sits on dark surfaces, and the role cover pill stays white, so both need their own shades. */
+  --accent-text: #9aa6ff;
+  --cover-pill-fg: #3a46b8;
+}
+
+:root {
   --font-serif: "Didot", "Bodoni 72", "Playfair Display", "Georgia", serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Heading font, chosen by the data-heading-font attribute that src/theme.js sets on <html>. */
+:root,
+[data-heading-font="serif"] {
+  --font-display: var(--font-serif);
+}
+
+[data-heading-font="sans"] {
+  --font-display: var(--font-sans);
 }
 
 * {
@@ -78,7 +337,7 @@ html, body {
 
 .brand-title {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -91,7 +350,7 @@ html, body {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--ink-muted);
-  background: var(--surface-blush);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   padding: 3px 10px;
   border-radius: 999px;
@@ -104,11 +363,11 @@ html, body {
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
-  color: var(--rose-deep);
+  color: var(--accent-deep);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(155, 55, 98, 0.06);
+  box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.06);
 }
 
 .app-main {
@@ -128,27 +387,27 @@ html, body {
   padding: 16px 15px;
   margin-bottom: 12px;
   min-height: 108px;
-  border: 1px solid #e7b9cd;
-  background: linear-gradient(135deg, #4b1831 0%, #8f2857 52%, #d17a9e 100%);
+  border: 1px solid var(--hero-border);
+  background: var(--hero-role1);
   color: #fff9fc;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 12px;
-  box-shadow: 0 10px 26px rgba(140, 45, 86, 0.18);
+  box-shadow: 0 10px 26px rgba(var(--hero-shadow-rgb), 0.18);
 }
 
 .vision-hero[data-theme="role1"] {
-  background: linear-gradient(135deg, #591c39 0%, #b5386e 60%, #e89bb8 100%);
+  background: var(--hero-role1);
 }
 .vision-hero[data-theme="role2"] {
-  background: linear-gradient(135deg, #3a1d2e 0%, #9b3b6a 50%, #e4a598 100%);
+  background: var(--hero-role2);
 }
 .vision-hero[data-theme="role3"] {
-  background: linear-gradient(135deg, #3d1b28 0%, #853051 48%, #cfa06b 100%);
+  background: var(--hero-role3);
 }
 .vision-hero[data-theme="all"] {
-  background: linear-gradient(135deg, #2d1424 0%, #73234b 52%, #d88bb2 100%);
+  background: var(--hero-all);
 }
 
 .vision-hero-img {
@@ -163,7 +422,7 @@ html, body {
 .vision-hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(45, 16, 32, 0.18) 0%, rgba(45, 16, 32, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(var(--hero-scrim-rgb), 0.18) 0%, rgba(var(--hero-scrim-rgb), 0.72) 100%);
   z-index: 1;
 }
 
@@ -178,12 +437,12 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffd9e8;
+  color: var(--hero-tag);
   margin-bottom: 4px;
 }
 
 .vision-hero-quote {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 17px;
   font-style: italic;
   line-height: 1.28;
@@ -230,7 +489,7 @@ html, body {
 }
 
 .score-value {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 21px;
   font-weight: 700;
   color: var(--ink);
@@ -243,15 +502,15 @@ html, body {
 }
 
 .score-value[data-tone="warn"] {
-  color: var(--rose);
+  color: var(--accent-text);
 }
 
 /* COACH CALLOUT */
 .coach-card {
   margin-top: 11px;
-  background: var(--surface-blush);
-  border: 1px solid #ecc6d7;
-  border-left: 4px solid var(--rose);
+  background: var(--surface-tint);
+  border: 1px solid var(--border-soft);
+  border-left: 4px solid var(--accent);
   border-radius: 14px;
   padding: 11px 13px;
   font-size: 13px;
@@ -270,7 +529,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--rose);
+  color: var(--accent-text);
   margin-right: 6px;
 }
 
@@ -283,7 +542,7 @@ html, body {
 .sunday-banner {
   margin-top: 11px;
   background: var(--surface);
-  border: 1.5px solid var(--rose);
+  border: 1.5px solid var(--accent);
   border-radius: 16px;
   padding: 13px;
   box-shadow: var(--shadow);
@@ -294,7 +553,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--rose);
+  color: var(--accent-text);
   margin-bottom: 4px;
 }
 
@@ -351,8 +610,8 @@ html, body {
 }
 
 .move-card[data-done="true"] {
-  background: linear-gradient(135deg, #fff5f9 0%, #fef0f6 100%);
-  border-color: #df95b5;
+  background: var(--done-bg);
+  border-color: var(--done-border);
 }
 
 .move-info {
@@ -374,8 +633,8 @@ html, body {
   letter-spacing: 0.03em;
   padding: 2px 9px;
   border-radius: 999px;
-  background: var(--rose-soft);
-  color: var(--rose-deep);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
 }
 
 .block-tag {
@@ -396,8 +655,8 @@ html, body {
   padding: 4px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: var(--surface-blush);
-  color: var(--rose-deep);
+  background: var(--surface-tint);
+  color: var(--accent-deep);
 }
 
 .move-toggle-btn {
@@ -411,14 +670,14 @@ html, body {
   font-weight: 700;
   cursor: pointer;
   border: 1.5px solid var(--border-strong);
-  background: var(--surface-blush);
-  color: var(--rose-deep);
+  background: var(--surface-tint);
+  color: var(--accent-deep);
 }
 
 .move-card[data-done="true"] .move-toggle-btn {
-  background: linear-gradient(135deg, var(--rose) 0%, var(--rose-bright) 100%);
-  border-color: var(--rose);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-bright) 100%);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .focus-footnote {
@@ -435,7 +694,7 @@ html, body {
 
 .section-title {
   margin: 0 0 3px;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 21px;
   font-weight: 700;
   color: var(--ink);
@@ -443,7 +702,7 @@ html, body {
 
 .subsection-title {
   margin: 0 0 8px;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
   color: var(--ink);
@@ -489,15 +748,15 @@ html, body {
 
 .primary-pill-btn {
   border: none;
-  background: linear-gradient(135deg, var(--rose) 0%, var(--rose-bright) 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-bright) 100%);
+  color: var(--on-accent);
 }
 
 .secondary-pill-btn,
 .close-pill-btn {
   border: 1.5px solid var(--border-strong);
-  background: var(--surface-blush);
-  color: var(--rose-deep);
+  background: var(--surface-tint);
+  color: var(--accent-deep);
 }
 
 .close-pill-btn {
@@ -538,8 +797,8 @@ html, body {
   padding: 10px 14px;
   border-radius: 14px;
   border: 1.5px dashed var(--border-strong);
-  background: var(--surface-blush);
-  color: var(--rose-deep);
+  background: var(--surface-tint);
+  color: var(--accent-deep);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -575,9 +834,9 @@ html, body {
 }
 
 .filter-pill[aria-pressed="true"] {
-  background: var(--rose);
-  border-color: var(--rose);
-  color: #ffffff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .vision-grid {
@@ -597,8 +856,8 @@ html, body {
 }
 
 .vision-card[data-pinned="true"] {
-  border: 1.5px solid var(--rose);
-  box-shadow: 0 6px 18px rgba(201, 42, 104, 0.16);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.16);
 }
 
 .vision-art {
@@ -614,16 +873,16 @@ html, body {
 }
 
 .vision-art[data-theme="role1"] {
-  background: linear-gradient(135deg, #591c39 0%, #b5386e 60%, #e89bb8 100%);
+  background: var(--art-role1);
 }
 .vision-art[data-theme="role2"] {
-  background: linear-gradient(135deg, #3c1e30 0%, #9e3d6c 55%, #e6aa9c 100%);
+  background: var(--art-role2);
 }
 .vision-art[data-theme="role3"] {
-  background: linear-gradient(135deg, #421c2a 0%, #8c3255 50%, #d4a36a 100%);
+  background: var(--art-role3);
 }
 .vision-art[data-theme="all"] {
-  background: linear-gradient(135deg, #2f1426 0%, #7d2853 55%, #dc8fb5 100%);
+  background: var(--art-all);
 }
 
 .vision-art-img {
@@ -638,7 +897,7 @@ html, body {
 .vision-art-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(40, 14, 28, 0.15) 0%, rgba(40, 14, 28, 0.7) 100%);
+  background: linear-gradient(180deg, rgba(var(--scrim-rgb), 0.15) 0%, rgba(var(--scrim-rgb), 0.7) 100%);
   z-index: 1;
 }
 
@@ -660,7 +919,7 @@ html, body {
 }
 
 .vision-caption {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 13px;
   font-style: italic;
   line-height: 1.25;
@@ -679,17 +938,17 @@ html, body {
   min-height: 36px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: var(--surface-blush);
-  color: var(--rose-deep);
+  background: var(--surface-tint);
+  color: var(--accent-deep);
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .vision-card[data-pinned="true"] .vision-pin-btn {
-  background: var(--rose);
-  border-color: var(--rose);
-  color: #ffffff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .vision-delete-btn {
@@ -732,13 +991,13 @@ html, body {
 }
 
 .role-cover[data-role="role1"] {
-  background: linear-gradient(135deg, #591c39 0%, #b5386e 60%, #e89bb8 100%);
+  background: var(--art-role1);
 }
 .role-cover[data-role="role2"] {
-  background: linear-gradient(135deg, #3c1e30 0%, #9e3d6c 55%, #e6aa9c 100%);
+  background: var(--art-role2);
 }
 .role-cover[data-role="role3"] {
-  background: linear-gradient(135deg, #421c2a 0%, #8c3255 50%, #d4a36a 100%);
+  background: var(--art-role3);
 }
 
 .role-cover-img {
@@ -753,7 +1012,7 @@ html, body {
 .role-cover-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(40, 14, 28, 0.16) 0%, rgba(40, 14, 28, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(var(--scrim-rgb), 0.16) 0%, rgba(var(--scrim-rgb), 0.72) 100%);
   z-index: 1;
 }
 
@@ -764,7 +1023,7 @@ html, body {
 }
 
 .role-cover-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 19px;
   font-weight: 700;
 }
@@ -775,7 +1034,7 @@ html, body {
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--rose-deep);
+  color: var(--cover-pill-fg);
 }
 
 .role-pct-pill[data-tone="ok"] {
@@ -841,10 +1100,10 @@ html, body {
 }
 
 .setup-step-pill[aria-pressed="true"] {
-  background: linear-gradient(135deg, var(--rose) 0%, var(--rose-bright) 100%);
-  border-color: var(--rose);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(201, 42, 104, 0.2);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-bright) 100%);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2);
 }
 
 .setup-card {
@@ -880,7 +1139,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--rose);
+  color: var(--accent-text);
 }
 
 .setup-role-status {
@@ -888,7 +1147,7 @@ html, body {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
-  background: var(--surface-blush);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   color: var(--ink-muted);
 }
@@ -923,13 +1182,13 @@ html, body {
 }
 
 .setup-error {
-  background: var(--surface-blush);
-  border: 1px solid var(--rose);
+  background: var(--surface-tint);
+  border: 1px solid var(--accent);
   border-radius: 12px;
   padding: 9px 11px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--rose-deep);
+  color: var(--accent-deep);
 }
 
 .setup-actions {
@@ -942,7 +1201,7 @@ html, body {
 }
 
 .setup-restore-bar {
-  background: var(--surface-blush);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 10px 13px;
@@ -974,7 +1233,7 @@ html, body {
 .progress-track {
   height: 8px;
   border-radius: 999px;
-  background: var(--rose-soft);
+  background: var(--accent-soft);
   overflow: hidden;
   margin-bottom: 10px;
 }
@@ -982,11 +1241,11 @@ html, body {
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--rose) 0%, var(--rose-bright) 100%);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-bright) 100%);
 }
 
 .progress-fill[data-tone="ok"] {
-  background: linear-gradient(90deg, var(--gold) 0%, #d9a75c 100%);
+  background: linear-gradient(90deg, var(--gold) 0%, var(--gold-bright) 100%);
 }
 
 .role-btn-row {
@@ -1036,7 +1295,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--rose);
+  color: var(--accent-text);
   margin-bottom: 5px;
 }
 
@@ -1123,8 +1382,8 @@ html, body {
   display: inline-block;
 }
 .dot-met { background: var(--gold); }
-.dot-short { background: var(--rose); }
-.dot-empty { background: var(--rose-soft); border: 1px solid var(--border); }
+.dot-short { background: var(--accent); }
+.dot-empty { background: var(--accent-soft); border: 1px solid var(--border); }
 
 .year-grid {
   display: grid;
@@ -1135,7 +1394,7 @@ html, body {
 .week-cell {
   aspect-ratio: 1 / 1;
   border-radius: 5px;
-  background: var(--rose-soft);
+  background: var(--accent-soft);
   border: 1px solid var(--border);
   font-size: 9px;
   font-weight: 700;
@@ -1152,9 +1411,9 @@ html, body {
 }
 
 .week-cell[data-status="short"] {
-  background: var(--rose);
-  border-color: var(--rose);
-  color: #ffffff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .week-cell[data-current="true"] {
@@ -1168,7 +1427,7 @@ html, body {
   bottom: 0;
   margin-top: auto;
   width: 100%;
-  background: rgba(255, 250, 253, 0.96);
+  background: var(--nav-bg);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -1202,17 +1461,17 @@ html, body {
 }
 
 .nav-tab[aria-selected="true"] {
-  background: linear-gradient(135deg, var(--rose) 0%, var(--rose-bright) 100%);
-  border-color: var(--rose);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(201, 42, 104, 0.24);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-bright) 100%);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.24);
 }
 
 /* MODAL SHEET */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(53, 21, 37, 0.45);
+  background: rgba(var(--overlay-rgb), 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1231,7 +1490,7 @@ html, body {
   border: 1px solid var(--border-strong);
   border-radius: 24px;
   padding: 18px 16px;
-  box-shadow: 0 18px 40px rgba(53, 21, 37, 0.28);
+  box-shadow: 0 18px 40px rgba(var(--overlay-rgb), 0.28);
   max-height: 85dvh;
   overflow-y: auto;
 }
@@ -1263,6 +1522,114 @@ html, body {
   line-height: 1.4;
 }
 
+/* LOOK PICKER (color theme and heading font) */
+.look-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.look-fieldset legend {
+  padding: 0;
+  margin-bottom: 7px;
+}
+
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.look-grid[data-look-fonts] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.look-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px 6px 7px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: center;
+}
+
+.look-option:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.look-option input:focus-visible + .look-sample {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The swatch carries its own data-palette, so these tokens are that palette's, not the page's. */
+.look-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 58px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+}
+
+.look-sample-hero {
+  flex: 1;
+  border-radius: 6px;
+  background: var(--art-role1);
+}
+
+.look-sample-row {
+  display: flex;
+  gap: 4px;
+}
+
+.look-sample-pill {
+  flex: 1;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-bright) 100%);
+}
+
+.look-sample-pill[data-variant="soft"] {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+.look-sample[data-heading-font] {
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-tint);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.look-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.look-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.2;
+}
+
 .sheet-btn-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1277,7 +1644,7 @@ html, body {
 
 .sheet-status {
   font-size: 12px;
-  color: var(--rose-deep);
+  color: var(--accent-deep);
   min-height: 16px;
 }
 
@@ -1287,11 +1654,11 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   background: var(--ink);
-  color: #fff9fc;
+  color: var(--toast-fg);
   padding: 10px 16px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
   z-index: 50;
-  box-shadow: 0 8px 22px rgba(53, 21, 37, 0.3);
+  box-shadow: 0 8px 22px rgba(var(--overlay-rgb), 0.3);
 }

@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./src/theme.js"></script>
 </head>
 <body>
   <div class="app-shell" data-app-root>
@@ -20,8 +21,8 @@
         <h1 class="brand-title">2027 Command Center</h1>
         <span class="cycle-pill" data-cycle-pill>First-launch setup</span>
       </div>
-      <button type="button" class="icon-pill-btn" data-open-settings aria-label="Open backup and settings">
-        Backup
+      <button type="button" class="icon-pill-btn" data-open-settings aria-label="Open settings: theme, backup and rules">
+        Settings
       </button>
     </header>
 
@@ -324,8 +325,23 @@
   <div class="sheet-backdrop" data-settings-sheet hidden>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="sheet-head">
-        <h2 id="sheet-title" class="section-title">Backup &amp; preferences</h2>
+        <h2 id="sheet-title" class="section-title">Settings</h2>
         <button type="button" class="close-pill-btn" data-close-settings>Done</button>
+      </div>
+
+      <div class="sheet-section">
+        <fieldset class="look-fieldset">
+          <legend class="sheet-label">Color theme</legend>
+          <div class="look-grid" data-look-palettes></div>
+        </fieldset>
+        <p class="sheet-help">Your look is saved on this device only and changes the whole app right away.</p>
+      </div>
+
+      <div class="sheet-section">
+        <fieldset class="look-fieldset">
+          <legend class="sheet-label">Heading font</legend>
+          <div class="look-grid" data-look-fonts></div>
+        </fieldset>
       </div>
 
       <div class="sheet-section">
