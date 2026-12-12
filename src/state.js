@@ -4,6 +4,18 @@ export const LEVEL_UP_BAR = 85;
 export const TIMEZONE = "America/Los_Angeles";
 export const ROLE_IDS = ["athlete", "model", "boss"];
 
+// Exact v1 Athlete defaults from PR #1; matched on load/import so devices that opened v1 upgrade untouched running defaults without overwriting user edits.
+const LEGACY_ATHLETE_DEFAULTS = {
+  target2027: "Podium race standard and sculpted conditioning.",
+  dailyTemplate: "45-min threshold intervals and mobility",
+  quarters: {
+    Q1: "Build threshold base and unbroken training rhythm.",
+    Q2: "Hit spring race qualifying pace and peak power.",
+    Q3: "Hold podium conditioning through summer races.",
+    Q4: "Finish 2027 faster and stronger than every prior block."
+  }
+};
+
 export const DEFAULT_BLOCK_TITLES = {
   athlete: [
     "Mat base & drilling",
@@ -682,6 +694,11 @@ export function importBackup(rawInput) {
   }
 
   const normalized = createDefaultState(candidate.createdAt || getTodayKey());
+  const defaultAthlete = {
+    target2027: normalized.roles.athlete.target2027,
+    dailyTemplate: normalized.roles.athlete.dailyTemplate,
+    quarters: { ...normalized.roles.athlete.quarters }
+  };
   normalized.settings = { ...normalized.settings, ...candidate.settings };
   for (const roleId of ROLE_IDS) {
     normalized.roles[roleId] = {
@@ -696,8 +713,33 @@ export function importBackup(rawInput) {
         : []
     };
   }
+  const athlete = normalized.roles.athlete;
+  if (athlete.target2027 === LEGACY_ATHLETE_DEFAULTS.target2027) {
+    athlete.target2027 = defaultAthlete.target2027;
+  }
+  if (athlete.dailyTemplate === LEGACY_ATHLETE_DEFAULTS.dailyTemplate) {
+    athlete.dailyTemplate = defaultAthlete.dailyTemplate;
+  }
+  for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
+    if (athlete.quarters[q] === LEGACY_ATHLETE_DEFAULTS.quarters[q]) {
+      athlete.quarters[q] = defaultAthlete.quarters[q];
+    }
+  }
   normalized.days =
     candidate.days && typeof candidate.days === "object" ? candidate.days : {};
+  for (const day of Object.values(normalized.days)) {
+    if (day && Array.isArray(day.moves)) {
+      for (const move of day.moves) {
+        if (
+          move &&
+          move.roleId === "athlete" &&
+          move.title === LEGACY_ATHLETE_DEFAULTS.dailyTemplate
+        ) {
+          move.title = athlete.dailyTemplate;
+        }
+      }
+    }
+  }
   normalized.reviews =
     candidate.reviews && typeof candidate.reviews === "object"
       ? candidate.reviews
