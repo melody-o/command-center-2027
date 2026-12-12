@@ -104,6 +104,73 @@ print(JSON.stringify(__result));
     return json.loads(lines[-1])
 
 
+# A stand-in for the browser pieces src/theme.js touches: localStorage, <html>, the
+# theme-color <meta>, and getComputedStyle, which in a real page returns the active
+# palette's --chrome-color from styles.css. The colors below are typed from styles.css.
+LOOK_PAGE_STANDIN_JS = """
+function makeStorage(initial) {
+    const data = Object.assign({}, initial || {});
+    return {
+        data,
+        getItem(key) { return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null; },
+        setItem(key, value) { data[key] = String(value); }
+    };
+}
+const CHROME_COLOR_BY_PALETTE = {
+    blush: "#c92a68", stone: "#45413b", ocean: "#1f63c4",
+    sage: "#3a7449", lavender: "#6942c0", midnight: "#10121a"
+};
+function makePage() {
+    const attrs = {};
+    const meta = { content: "#c92a68", setAttribute(name, value) { this[name] = value; } };
+    const html = {
+        attrs,
+        setAttribute(name, value) { attrs[name] = String(value); },
+        getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; }
+    };
+    const page = {
+        documentElement: html,
+        meta,
+        querySelector(selector) { return selector === 'meta[name="theme-color"]' ? meta : null; },
+        defaultView: {
+            getComputedStyle(el) {
+                return {
+                    getPropertyValue(name) {
+                        return name === "--chrome-color" ? " " + CHROME_COLOR_BY_PALETTE[el.getAttribute("data-palette")] : "";
+                    }
+                };
+            }
+        }
+    };
+    return page;
+}
+"""
+
+
+def run_theme_js(prelude: str, snippet: str):
+    """Run src/theme.js as index.html does (a classic script) after prelude sets up globals."""
+    theme_src = (APP_DIR / "src" / "theme.js").read_text("utf-8")
+    script = f"""
+{LOOK_PAGE_STANDIN_JS}
+{prelude}
+{theme_src}
+const __result = (() => {{
+{snippet}
+}})();
+print(JSON.stringify(__result));
+"""
+    proc = subprocess.run(
+        [str(JSC_BIN), "-e", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(f"jsc failed ({proc.returncode}): {proc.stderr or proc.stdout}")
+    lines = [line for line in proc.stdout.splitlines() if line.strip()]
+    return json.loads(lines[-1])
+
+
 class CommandCenterStateTests(unittest.TestCase):
     """Tests for first-launch goal setup, binary scoring, 85% block gate, and backup migration."""
 
@@ -515,6 +582,116 @@ class CommandCenterStateTests(unittest.TestCase):
         self.assertEqual(res["migratedPhoto0"]["roleLabel"], "Jiu-Jitsu Competitor")
 
 
+class CommandCenterLookTests(unittest.TestCase):
+    """Intent: feature request to let each person choose the app's style instead of a fixed
+    pink look - a Blush default plus dark, neutral and other accent color themes and a heading
+    font - saved on the device."""
+
+    def test_saved_look_is_on_the_page_when_the_script_loads(self):
+        # A saved dark theme must be applied by the blocking <head> script itself, before the
+        # app module renders, so the app never opens in pink first.
+        res = run_theme_js(
+            """
+            globalThis.localStorage = makeStorage({
+                cc27_look_v1: JSON.stringify({ palette: "midnight", headingFont: "sans" })
+            });
+            globalThis.document = makePage();
+            """,
+            """
+            return {
+                palette: document.documentElement.getAttribute("data-palette"),
+                headingFont: document.documentElement.getAttribute("data-heading-font"),
+                themeColor: document.meta.content
+            };
+            """,
+        )
+        self.assertEqual(res, {"palette": "midnight", "headingFont": "sans", "themeColor": "#10121a"})
+
+    def test_first_launch_without_a_saved_look_opens_in_blush(self):
+        res = run_theme_js(
+            """
+            globalThis.localStorage = makeStorage({});
+            globalThis.document = makePage();
+            """,
+            """
+            return {
+                palette: document.documentElement.getAttribute("data-palette"),
+                headingFont: document.documentElement.getAttribute("data-heading-font"),
+                themeColor: document.meta.content
+            };
+            """,
+        )
+        self.assertEqual(res, {"palette": "blush", "headingFont": "serif", "themeColor": "#c92a68"})
+
+    def test_chosen_look_survives_a_relaunch_and_bad_values_fall_back_to_blush(self):
+        res = run_theme_js(
+            "",
+            """
+            const L = globalThis.CommandCenterLook;
+            const storage = makeStorage({});
+            const saved = L.saveLook({ palette: "ocean", headingFont: "sans" }, storage);
+            const relaunched = L.loadLook(storage);
+
+            const unknown = L.loadLook(makeStorage({
+                cc27_look_v1: JSON.stringify({ palette: "neon", headingFont: "comic" })
+            }));
+            const corrupt = L.loadLook(makeStorage({ cc27_look_v1: "{not json" }));
+            const refusing = {
+                getItem() { return null; },
+                setItem() { throw new Error("QuotaExceededError"); }
+            };
+            return {
+                saved,
+                relaunched,
+                storedKeys: Object.keys(storage.data),
+                unknown,
+                corrupt,
+                refusedSave: L.saveLook({ palette: "sage", headingFont: "serif" }, refusing)
+            };
+            """,
+        )
+        self.assertEqual(res["saved"], {"palette": "ocean", "headingFont": "sans"})
+        self.assertEqual(res["relaunched"], {"palette": "ocean", "headingFont": "sans"})
+        # Kept apart from the goals state (cc27_state_v1), which is discarded until setup is finished.
+        self.assertEqual(res["storedKeys"], ["cc27_look_v1"])
+        self.assertEqual(res["unknown"], {"palette": "blush", "headingFont": "serif"})
+        self.assertEqual(res["corrupt"], {"palette": "blush", "headingFont": "serif"})
+        self.assertIsNone(res["refusedSave"])
+
+    def test_switching_theme_repaints_the_page_and_status_bar(self):
+        res = run_theme_js(
+            "",
+            """
+            const L = globalThis.CommandCenterLook;
+            const page = makePage();
+            const steps = [];
+            for (const look of [
+                { palette: "stone", headingFont: "serif" },
+                { palette: "lavender", headingFont: "sans" },
+                { palette: "blush", headingFont: "serif" }
+            ]) {
+                L.applyLook(look, page);
+                steps.push([
+                    page.documentElement.getAttribute("data-palette"),
+                    page.documentElement.getAttribute("data-heading-font"),
+                    page.meta.content
+                ]);
+            }
+            return { steps, offered: L.PALETTES.map((p) => p.id), fonts: L.HEADING_FONTS.map((f) => f.id) };
+            """,
+        )
+        self.assertEqual(
+            res["steps"],
+            [
+                ["stone", "serif", "#45413b"],
+                ["lavender", "sans", "#6942c0"],
+                ["blush", "serif", "#c92a68"],
+            ],
+        )
+        self.assertEqual(res["offered"], ["blush", "stone", "ocean", "sage", "lavender", "midnight"])
+        self.assertEqual(res["fonts"], ["serif", "sans"])
+
+
 class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
     """Tests for PWA manifest, Service Worker precache completeness, and scope guardrails."""
 
@@ -595,6 +772,9 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
         cache_match = re.search(r'CACHE_NAME\s*=\s*"([^"]+)"', sw_src)
         self.assertIsNotNone(cache_match)
         expected_cache = cache_match.group(1)
+        assets_match = re.search(r"PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];", sw_src)
+        self.assertIsNotNone(assets_match)
+        precache_assets = re.findall(r'"([^"]+)"', assets_match.group(1))
 
         script = f"""
         const listeners = {{}};
@@ -676,7 +856,7 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
             self.fail(f"jsc sw.js evaluation failed: {proc.stderr or proc.stdout}")
         res = json.loads([line for line in proc.stdout.splitlines() if line.strip()][-1])
         self.assertEqual(res["openedCache"], expected_cache)
-        self.assertEqual(res["requestCount"], 11)
+        self.assertEqual(res["requestCount"], len(precache_assets))
         self.assertEqual(res["cacheModes"], ["reload"])
         self.assertTrue(res["skipWaitingCalled"])
         self.assertTrue(res["skipWaitingAfterAddAll"])

@@ -36,7 +36,11 @@ import {
   saveVisionPhoto
 } from "./vision-db.js";
 
+// Published by src/theme.js, which index.html runs before this module.
+const Look = globalThis.CommandCenterLook;
+
 let state = loadState();
+let look = Look.loadLook();
 let todayKey = getTodayKey();
 let activeTab = "today";
 let setupStep = "role1";
@@ -608,7 +612,62 @@ function renderTabs() {
   });
 }
 
+function renderLookOptions(container, options, inputAttr, renderSample) {
+  if (!container || container.childElementCount) return;
+  container.innerHTML = options
+    .map(
+      (option) => `
+        <label class="look-option">
+          <input type="radio" class="sr-only" name="${inputAttr.replace("data-", "")}" value="${escapeHtml(option.id)}" ${inputAttr}>
+          ${renderSample(option)}
+          <span class="look-name">${escapeHtml(option.label)}</span>
+          <span class="look-sub">${escapeHtml(option.hint)}</span>
+        </label>
+      `
+    )
+    .join("");
+}
+
+function renderLookPicker() {
+  renderLookOptions(
+    $("[data-look-palettes]"),
+    Look.PALETTES,
+    "data-look-palette",
+    (palette) => `
+      <span class="look-sample" data-palette="${escapeHtml(palette.id)}" aria-hidden="true">
+        <span class="look-sample-hero"></span>
+        <span class="look-sample-row">
+          <span class="look-sample-pill"></span>
+          <span class="look-sample-pill" data-variant="soft"></span>
+        </span>
+      </span>
+    `
+  );
+  renderLookOptions(
+    $("[data-look-fonts]"),
+    Look.HEADING_FONTS,
+    "data-look-font",
+    (font) =>
+      `<span class="look-sample" data-heading-font="${escapeHtml(font.id)}" aria-hidden="true">Aa</span>`
+  );
+  document.querySelectorAll("[data-look-palette]").forEach((input) => {
+    input.checked = input.value === look.palette;
+  });
+  document.querySelectorAll("[data-look-font]").forEach((input) => {
+    input.checked = input.value === look.headingFont;
+  });
+}
+
+function changeLook(patch, confirmation) {
+  const next = Look.normalizeLook({ ...look, ...patch });
+  const saved = Look.saveLook(next);
+  look = Look.applyLook(next);
+  renderLookPicker();
+  showToast(saved ? confirmation : "Look changed, but this browser would not save it for next time");
+}
+
 function renderSettingsValues() {
+  renderLookPicker();
   const dailySelect = $("[data-setting-daily-moves]");
   const gateSelect = $("[data-setting-miss-gate]");
   const exportControls = $("[data-backup-export-controls]");
@@ -950,6 +1009,18 @@ function bindEvents() {
       setDailyMoveRole(state, todayKey, idx, target.value);
       persist();
       renderAll();
+      return;
+    }
+
+    if (target.matches("[data-look-palette]")) {
+      const palette = Look.PALETTES.find((item) => item.id === target.value);
+      if (palette) changeLook({ palette: palette.id }, `${palette.label} theme on`);
+      return;
+    }
+
+    if (target.matches("[data-look-font]")) {
+      const font = Look.HEADING_FONTS.find((item) => item.id === target.value);
+      if (font) changeLook({ headingFont: font.id }, `${font.label} headings on`);
       return;
     }
 

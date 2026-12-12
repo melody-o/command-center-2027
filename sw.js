@@ -1,9 +1,10 @@
-const CACHE_NAME = "cc27-shell-v3";
+const CACHE_NAME = "cc27-shell-v4";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./manifest.webmanifest",
+  "./src/theme.js",
   "./src/state.js",
   "./src/coach.js",
   "./src/vision-db.js",
