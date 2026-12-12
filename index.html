@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c92a68">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="2027 Center">
+  <title>2027 Command Center</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell" data-app-root>
+    <header class="app-header">
+      <div class="brand-group">
+        <h1 class="brand-title">2027 Command Center</h1>
+        <span class="cycle-pill" data-cycle-pill>Quarter 1 · Week 1</span>
+      </div>
+      <button type="button" class="icon-pill-btn" data-open-settings aria-label="Open backup and settings">
+        Backup
+      </button>
+    </header>
+
+    <main class="app-main">
+      <!-- TODAY TAB -->
+      <section class="tab-panel" data-panel="today" aria-label="Today's focus">
+        <article class="vision-hero" data-hero data-theme="model">
+          <img class="vision-hero-img" data-hero-img alt="" hidden>
+          <div class="vision-hero-scrim"></div>
+          <div class="vision-hero-content">
+            <div class="vision-hero-tag" data-hero-tag>MODEL VISION · PINNED</div>
+            <div class="vision-hero-quote" data-hero-quote>Signed, booked and undeniable in 2027.</div>
+          </div>
+          <button type="button" class="hero-swap-btn" data-swap-pin>Swap pic</button>
+        </article>
+
+        <section class="score-strip" aria-label="Execution scoreboard">
+          <div class="score-tile">
+            <div class="score-label">Today</div>
+            <div class="score-value" data-score-today>0 of 3</div>
+          </div>
+          <div class="score-tile">
+            <div class="score-label">This week</div>
+            <div class="score-value" data-score-week data-tone="warn">0%</div>
+          </div>
+          <div class="score-tile">
+            <div class="score-label">Level-up bar</div>
+            <div class="score-value">85%</div>
+          </div>
+        </section>
+
+        <aside class="coach-card" data-coach-card data-bar="short" aria-live="polite">
+          <span class="coach-tag">Coach</span>
+          <span class="coach-text" data-coach-text></span>
+        </aside>
+
+        <section class="audit-card" data-audit-card hidden>
+          <div class="audit-kicker">Morning miss audit</div>
+          <p class="audit-copy" data-audit-copy></p>
+          <form class="audit-form" data-audit-form>
+            <input type="text" class="text-input" data-audit-input placeholder="Name the exact reason yesterday slipped" required>
+            <button type="submit" class="primary-pill-btn">Log cause and unlock today</button>
+          </form>
+        </section>
+
+        <section class="sunday-banner" data-sunday-banner hidden>
+          <div class="sunday-text">Sunday review is open. Review what moved and lock next week.</div>
+          <button type="button" class="secondary-pill-btn" data-jump-review>Open review</button>
+        </section>
+
+        <section class="moves-section" data-moves-section aria-label="Today's three moves">
+          <div class="moves-list" data-moves-list></div>
+          <p class="focus-footnote">Only today's three moves show here so your day stays clear and calm.</p>
+        </section>
+      </section>
+
+      <!-- VISION TAB -->
+      <section class="tab-panel" data-panel="vision" aria-label="Vision moodboard" hidden>
+        <div class="panel-intro">
+          <h2 class="section-title">Vision board</h2>
+          <p class="section-sub">Save inspiration photos from your phone Camera Roll offline and pin your favorite to Today.</p>
+        </div>
+
+        <form class="upload-card" data-upload-form>
+          <div class="upload-row">
+            <label class="field-label" for="vision-role-select">Role</label>
+            <select id="vision-role-select" class="select-input" data-upload-role>
+              <option value="model">Model</option>
+              <option value="athlete">Athlete</option>
+              <option value="boss">Own boss</option>
+              <option value="all">Editorial</option>
+            </select>
+          </div>
+          <div class="upload-row">
+            <label class="field-label" for="vision-caption-input">Caption</label>
+            <input id="vision-caption-input" type="text" class="text-input" data-upload-caption maxlength="90" placeholder="Short standard or reminder for this photo">
+          </div>
+          <label class="upload-drop-btn" for="vision-file-input">
+            + Add inspiration photo from Camera Roll
+          </label>
+          <input id="vision-file-input" type="file" accept="image/*" class="sr-only" data-upload-file>
+          <div class="upload-status" data-upload-status aria-live="polite"></div>
+        </form>
+
+        <div class="filter-row" role="group" aria-label="Filter vision board by role">
+          <button type="button" class="filter-pill" data-vision-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-pill" data-vision-filter="athlete" aria-pressed="false">Athlete</button>
+          <button type="button" class="filter-pill" data-vision-filter="model" aria-pressed="false">Model</button>
+          <button type="button" class="filter-pill" data-vision-filter="boss" aria-pressed="false">Own boss</button>
+        </div>
+
+        <div class="vision-grid" data-vision-grid></div>
+      </section>
+
+      <!-- ROLES TAB -->
+      <section class="tab-panel" data-panel="roles" aria-label="2027 roles and blocks" hidden>
+        <div class="panel-intro">
+          <h2 class="section-title">2027 roles &amp; blocks</h2>
+          <p class="section-sub">Each role climbs 13 four-week blocks. Hit 85% to unlock the next level or repeat until held.</p>
+        </div>
+        <div class="roles-stack" data-roles-stack></div>
+      </section>
+
+      <!-- REVIEW & SCOREBOARD TAB -->
+      <section class="tab-panel" data-panel="review" aria-label="Weekly review and 2027 scoreboard" hidden>
+        <div class="panel-intro">
+          <h2 class="section-title">Weekly review</h2>
+          <p class="section-sub">Computed directly from your logged reps. Full reps only, every day counted.</p>
+        </div>
+
+        <div class="review-stack">
+          <article class="review-card">
+            <div class="review-kicker">What moved (85%+)</div>
+            <div class="review-body" data-review-moved></div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-kicker">What slipped (under 85%)</div>
+            <div class="review-body" data-review-slipped></div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-kicker">Next week's focus</div>
+            <form class="review-form" data-review-form>
+              <textarea class="textarea-input" rows="3" data-review-focus placeholder="Name the exact adjustment that locks 85%+ next week."></textarea>
+              <div class="review-actions">
+                <button type="submit" class="primary-pill-btn">Lock weekly review</button>
+                <span class="review-saved-note" data-review-saved></span>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <section class="scoreboard-section" aria-label="2027 Scoreboard">
+          <h3 class="subsection-title">This week by role</h3>
+          <div class="role-bars" data-role-bars></div>
+
+          <div class="year-grid-head">
+            <h3 class="subsection-title">2027 52-week scoreboard</h3>
+            <div class="grid-legend">
+              <span class="legend-item"><i class="dot dot-met"></i>85%+</span>
+              <span class="legend-item"><i class="dot dot-short"></i>Under 85%</span>
+              <span class="legend-item"><i class="dot dot-empty"></i>Open</span>
+            </div>
+          </div>
+          <div class="year-grid" data-year-grid></div>
+        </section>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
+      <button type="button" class="nav-tab" role="tab" aria-selected="true" data-tab="today">Today</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="vision">Vision</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="roles">Roles</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="review">Review</button>
+    </nav>
+  </div>
+
+  <!-- BACKUP & SETTINGS SHEET -->
+  <div class="sheet-backdrop" data-settings-sheet hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title" class="section-title">Backup &amp; preferences</h2>
+        <button type="button" class="close-pill-btn" data-close-settings>Done</button>
+      </div>
+
+      <div class="sheet-section">
+        <div class="sheet-label">Phone backup (JSON)</div>
+        <p class="sheet-help">Your goals, reps and reviews stay privately on your phone. Export a backup anytime.</p>
+        <div class="sheet-btn-row">
+          <button type="button" class="primary-pill-btn" data-share-backup>Share backup</button>
+          <button type="button" class="secondary-pill-btn" data-download-backup>Download JSON</button>
+        </div>
+        <label class="secondary-pill-btn file-btn-label" for="import-backup-input">
+          Restore from JSON backup
+        </label>
+        <input id="import-backup-input" type="file" accept="application/json,.json" class="sr-only" data-import-backup>
+        <div class="sheet-status" data-backup-status aria-live="polite"></div>
+      </div>
+
+      <div class="sheet-section">
+        <label class="sheet-label" for="setting-daily-moves">Daily move rule</label>
+        <select id="setting-daily-moves" class="select-input" data-setting-daily-moves>
+          <option value="one-per-role">One move per role daily (automatic balance)</option>
+          <option value="flexible-three">Any three moves nightly (stackable days)</option>
+        </select>
+      </div>
+
+      <div class="sheet-section">
+        <label class="sheet-label" for="setting-miss-gate">Morning after a missed move</label>
+        <select id="setting-miss-gate" class="select-input" data-setting-miss-gate>
+          <option value="callout-sunday">Open straight to today + Sunday review</option>
+          <option value="morning-audit">Morning miss gate (log cause first)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" data-toast hidden aria-live="polite"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
