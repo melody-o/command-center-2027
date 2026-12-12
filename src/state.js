@@ -2,134 +2,216 @@ export const STORAGE_KEY = "cc27_state_v1";
 export const SCHEMA_VERSION = 1;
 export const LEVEL_UP_BAR = 85;
 export const TIMEZONE = "America/Los_Angeles";
-export const ROLE_IDS = ["athlete", "model", "boss"];
+export const ROLE_IDS = ["role1", "role2", "role3"];
 
-// Exact v1 Athlete defaults from PR #1; matched on load/import so devices that opened v1 upgrade untouched running defaults without overwriting user edits.
-const LEGACY_ATHLETE_DEFAULTS = {
-  target2027: "Podium race standard and sculpted conditioning.",
-  dailyTemplate: "45-min threshold intervals and mobility",
-  quarters: {
-    Q1: "Build threshold base and unbroken training rhythm.",
-    Q2: "Hit spring race qualifying pace and peak power.",
-    Q3: "Hold podium conditioning through summer races.",
-    Q4: "Finish 2027 faster and stronger than every prior block."
+export const ROLE_SLOT_LABELS = {
+  role1: "Role 1",
+  role2: "Role 2",
+  role3: "Role 3"
+};
+
+// Maps v1/v2 localStorage and backup slot keys onto neutral role slots so existing devices keep saved data.
+const LEGACY_ROLE_ID_MAP = {
+  athlete: "role1",
+  model: "role2",
+  boss: "role3"
+};
+
+const LEGACY_STARTER_VISION_MAP = {
+  "starter-athlete": "starter-role1",
+  "starter-model": "starter-role2",
+  "starter-boss": "starter-role3",
+  "starter-editorial": "starter-all"
+};
+
+export const DEFAULT_BLOCK_TITLES = [
+  "Foundation & cadence",
+  "Consistency lock",
+  "Volume & focus",
+  "Execution depth",
+  "Pressure proof",
+  "Mid-year standard",
+  "Output expansion",
+  "Precision & pace",
+  "Peak momentum",
+  "Q4 surge",
+  "Mastery reps",
+  "Finishing discipline",
+  "2027 standard lock"
+];
+
+export function normalizeRoleId(roleId) {
+  if (ROLE_IDS.includes(roleId)) {
+    return roleId;
   }
-};
+  return LEGACY_ROLE_ID_MAP[roleId] || null;
+}
 
-export const DEFAULT_BLOCK_TITLES = {
-  athlete: [
-    "Mat base & drilling",
-    "Guard retention",
-    "Passing & top pressure",
-    "Takedowns & grips",
-    "Submission chains",
-    "Positional escapes",
-    "Competition rounds",
-    "Mat conditioning",
-    "Scramble & transitions",
-    "Tournament camp",
-    "Match pacing",
-    "Competition peak",
-    "2027 standard lock"
-  ],
-  model: [
-    "Agency book",
-    "Casting cadence",
-    "Editorial range",
-    "Runway & movement",
-    "Test shoot upgrade",
-    "Direct bookings",
-    "Summer campaign push",
-    "Lookbook authority",
-    "Fashion week prep",
-    "Commercial scale",
-    "Brand retainers",
-    "Portfolio polish",
-    "2027 roster lock"
-  ],
-  boss: [
-    "Offer engine",
-    "Authority content",
-    "Audience conversion",
-    "Inbound pipeline",
-    "Signature product",
-    "Brand partnerships",
-    "Revenue sprint",
-    "Systems & leverage",
-    "High-ticket launch",
-    "Q4 demand engine",
-    "Recurring income",
-    "Year-end scale",
-    "2027 independence lock"
-  ]
-};
+export function getRoleDisplayName(state, roleId) {
+  const canonical = normalizeRoleId(roleId) || roleId;
+  const rawName = state?.roles?.[canonical]?.name;
+  const trimmed = typeof rawName === "string" ? rawName.trim() : "";
+  return trimmed || ROLE_SLOT_LABELS[canonical] || String(canonical);
+}
 
 export function createDefaultState(referenceDateKey = null) {
   const todayKey = referenceDateKey || getTodayKey();
+  const blockStart = getWeekDates(todayKey)[0];
+  const roles = {};
+  for (const roleId of ROLE_IDS) {
+    roles[roleId] = {
+      id: roleId,
+      name: "",
+      target2027: "",
+      quarters: {
+        Q1: "",
+        Q2: "",
+        Q3: "",
+        Q4: ""
+      },
+      dailyTemplate: "",
+      blockLevel: 1,
+      blockStartDate: blockStart,
+      blockHistory: [],
+      coverVisionId: `starter-${roleId}`
+    };
+  }
   return {
     schemaVersion: SCHEMA_VERSION,
     year: 2027,
     createdAt: todayKey,
+    setupCompleted: false,
     settings: {
       accessMode: "phone-pwa",
       dailyMovesMode: "one-per-role",
       missGateMode: "callout-sunday",
-      pinnedVisionId: "starter-model"
+      pinnedVisionId: "starter-role1"
     },
-    roles: {
-      athlete: {
-        id: "athlete",
-        name: "Athlete",
-        target2027: "Tournament podium standard and sharp mat conditioning.",
-        quarters: {
-          Q1: "Build jiu-jitsu mat base, drilling volume, and unbroken training rhythm.",
-          Q2: "Sharpen competition rounds, guard retention, and top pressure.",
-          Q3: "Hold tournament conditioning and peak through summer opens.",
-          Q4: "Finish 2027 sharper and stronger on the mat than every prior block."
-        },
-        dailyTemplate: "45-min jiu-jitsu drilling, live rounds, and mobility",
-        blockLevel: 1,
-        blockStartDate: getWeekDates(todayKey)[0],
-        blockHistory: [],
-        coverVisionId: "starter-athlete"
-      },
-      model: {
-        id: "model",
-        name: "Model",
-        target2027: "Signed agency roster and 12 paid bookings.",
-        quarters: {
-          Q1: "Shoot clean digitals and send 30 targeted agency pitches.",
-          Q2: "Lock agency representation and 3 paid test or lookbook shoots.",
-          Q3: "Book 4 commercial or editorial campaigns.",
-          Q4: "Close 12 total paid bookings and refresh 2027 book."
-        },
-        dailyTemplate: "Send digitals and stats to 2 target agencies",
-        blockLevel: 1,
-        blockStartDate: getWeekDates(todayKey)[0],
-        blockHistory: [],
-        coverVisionId: "starter-model"
-      },
-      boss: {
-        id: "boss",
-        name: "Own boss",
-        target2027: "Full-time self-made income from social media.",
-        quarters: {
-          Q1: "Launch flagship offer and publish 60 authority posts.",
-          Q2: "Convert consistent weekly sales and brand retainers.",
-          Q3: "Scale audience pipeline and double monthly revenue.",
-          Q4: "Run self-funded full-time creator business."
-        },
-        dailyTemplate: "Post 1 authority reel with direct offer link",
-        blockLevel: 1,
-        blockStartDate: getWeekDates(todayKey)[0],
-        blockHistory: [],
-        coverVisionId: "starter-boss"
-      }
-    },
+    roles,
     days: {},
     reviews: {},
     missAudits: {}
   };
+}
+
+export function isRoleConfigured(role) {
+  if (!role || typeof role !== "object") {
+    return false;
+  }
+  if (!String(role.name || "").trim()) {
+    return false;
+  }
+  if (!String(role.target2027 || "").trim()) {
+    return false;
+  }
+  if (!String(role.dailyTemplate || "").trim()) {
+    return false;
+  }
+  if (!role.quarters || typeof role.quarters !== "object") {
+    return false;
+  }
+  for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
+    if (!String(role.quarters[q] || "").trim()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function isSetupComplete(state) {
+  if (!state || typeof state !== "object" || !state.roles) {
+    return false;
+  }
+  if (state.setupCompleted === false) {
+    return false;
+  }
+  return ROLE_IDS.every((roleId) => isRoleConfigured(state.roles[roleId]));
+}
+
+export function completeGoalSetup(state, rolesInput, referenceDateKey = null) {
+  if (!rolesInput || typeof rolesInput !== "object") {
+    return {
+      ok: false,
+      roleId: "role1",
+      field: "name",
+      error: "Enter goals for all three 2027 roles."
+    };
+  }
+
+  const cleaned = {};
+  for (const roleId of ROLE_IDS) {
+    const label = ROLE_SLOT_LABELS[roleId];
+    const input = rolesInput[roleId];
+    if (!input || typeof input !== "object") {
+      return {
+        ok: false,
+        roleId,
+        field: "name",
+        error: `Complete ${label} before launching.`
+      };
+    }
+    const name = String(input.name || "").trim();
+    if (!name) {
+      return {
+        ok: false,
+        roleId,
+        field: "name",
+        error: `Enter a role name for ${label}.`
+      };
+    }
+    const target2027 = String(input.target2027 || "").trim();
+    if (!target2027) {
+      return {
+        ok: false,
+        roleId,
+        field: "target2027",
+        error: `Enter a 2027 target for ${name}.`
+      };
+    }
+    const dailyTemplate = String(input.dailyTemplate || "").trim();
+    if (!dailyTemplate) {
+      return {
+        ok: false,
+        roleId,
+        field: "dailyTemplate",
+        error: `Enter a daily non-negotiable move for ${name}.`
+      };
+    }
+    const quartersInput = input.quarters && typeof input.quarters === "object" ? input.quarters : {};
+    const quarters = {};
+    for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
+      const val = String(quartersInput[q] || "").trim();
+      if (!val) {
+        return {
+          ok: false,
+          roleId,
+          field: q,
+          error: `Enter ${name}'s ${q} milestone.`
+        };
+      }
+      quarters[q] = val;
+    }
+    cleaned[roleId] = { name, target2027, dailyTemplate, quarters };
+  }
+
+  for (const roleId of ROLE_IDS) {
+    const role = state.roles[roleId];
+    role.name = cleaned[roleId].name;
+    role.target2027 = cleaned[roleId].target2027;
+    role.dailyTemplate = cleaned[roleId].dailyTemplate;
+    role.quarters = { ...cleaned[roleId].quarters };
+  }
+  state.setupCompleted = true;
+
+  const dateKey = referenceDateKey || getTodayKey();
+  const day = ensureDayRecord(state, dateKey);
+  for (const move of day.moves) {
+    if (!move.done) {
+      move.title = state.roles[move.roleId].dailyTemplate;
+    }
+  }
+
+  return { ok: true, state };
 }
 
 export function getTodayKey(date = new Date()) {
@@ -174,7 +256,7 @@ export function addDays(dateKey, delta) {
   return formatDateKey(dt);
 }
 
-// Monday = 1 ... Sunday = 7
+// Date.getUTCDay() returns 0 for Sunday; normalize to ISO-8601 weekday (Monday = 1 .. Sunday = 7).
 export function getIsoDayOfWeek(dateKey) {
   const day = parseDateKey(dateKey).getUTCDay();
   return day === 0 ? 7 : day;
@@ -215,10 +297,12 @@ export function getCycleInfo(dateKey) {
   };
 }
 
-export function getBlockTitle(roleId, level) {
-  const list = DEFAULT_BLOCK_TITLES[roleId] || DEFAULT_BLOCK_TITLES.athlete;
-  const idx = Math.max(0, Math.min(list.length - 1, (Number(level) || 1) - 1));
-  return list[idx];
+export function getBlockTitle(_roleId, level) {
+  const idx = Math.max(
+    0,
+    Math.min(DEFAULT_BLOCK_TITLES.length - 1, (Number(level) || 1) - 1)
+  );
+  return DEFAULT_BLOCK_TITLES[idx];
 }
 
 export function ensureDayRecord(state, dateKey) {
@@ -249,12 +333,13 @@ export function toggleDailyMove(state, dateKey, slotIndex, timestamp = null) {
 }
 
 export function setDailyMoveRole(state, dateKey, slotIndex, roleId) {
-  if (slotIndex < 0 || slotIndex > 2 || !ROLE_IDS.includes(roleId)) {
+  const canonical = normalizeRoleId(roleId);
+  if (slotIndex < 0 || slotIndex > 2 || !canonical) {
     return state;
   }
   const day = ensureDayRecord(state, dateKey);
-  day.moves[slotIndex].roleId = roleId;
-  day.moves[slotIndex].title = state.roles[roleId].dailyTemplate;
+  day.moves[slotIndex].roleId = canonical;
+  day.moves[slotIndex].title = state.roles[canonical].dailyTemplate;
   return state;
 }
 
@@ -272,9 +357,13 @@ export function updateDailyMoveTitle(state, dateKey, slotIndex, title) {
 }
 
 export function updateRole(state, roleId, patch) {
-  const role = state.roles[roleId];
+  const canonical = normalizeRoleId(roleId);
+  const role = canonical ? state.roles[canonical] : null;
   if (!role || !patch) {
     return state;
+  }
+  if (typeof patch.name === "string" && patch.name.trim()) {
+    role.name = patch.name.trim();
   }
   if (typeof patch.target2027 === "string" && patch.target2027.trim()) {
     role.target2027 = patch.target2027.trim();
@@ -282,10 +371,10 @@ export function updateRole(state, roleId, patch) {
   if (typeof patch.dailyTemplate === "string" && patch.dailyTemplate.trim()) {
     const oldTemplate = role.dailyTemplate;
     role.dailyTemplate = patch.dailyTemplate.trim();
-    const todayKey = getTodayKey();
+    const todayKey = patch.dateKey || getTodayKey();
     if (state.days[todayKey]) {
       for (const move of state.days[todayKey].moves) {
-        if (move.roleId === roleId && move.title === oldTemplate) {
+        if (move.roleId === canonical && (move.title === oldTemplate || !move.title)) {
           move.title = role.dailyTemplate;
         }
       }
@@ -300,6 +389,9 @@ export function updateRole(state, roleId, patch) {
   }
   if (typeof patch.coverVisionId === "string") {
     role.coverVisionId = patch.coverVisionId;
+  }
+  if (ROLE_IDS.every((id) => isRoleConfigured(state.roles[id]))) {
+    state.setupCompleted = true;
   }
   return state;
 }
@@ -319,7 +411,7 @@ export function computeTodayStats(state, dateKey) {
     if (move.done) {
       done += 1;
     } else {
-      remainingRoles.push(state.roles[move.roleId]?.name || move.roleId);
+      remainingRoles.push(getRoleDisplayName(state, move.roleId));
     }
   }
   const pct = Math.round((done / 3) * 100);
@@ -341,7 +433,7 @@ export function computeWeekStats(state, dateKey) {
   for (const roleId of ROLE_IDS) {
     byRole[roleId] = {
       roleId,
-      name: state.roles[roleId].name,
+      name: getRoleDisplayName(state, roleId),
       done: 0,
       total: 0,
       pct: 0,
@@ -360,7 +452,8 @@ export function computeWeekStats(state, dateKey) {
       ? day.moves
       : ROLE_IDS.map((roleId) => ({ roleId, done: false }));
     for (const move of moves) {
-      const bucket = byRole[move.roleId];
+      const canonical = normalizeRoleId(move.roleId) || move.roleId;
+      const bucket = byRole[canonical];
       if (!bucket) continue;
       bucket.total += 1;
       totalSlots += 1;
@@ -395,7 +488,8 @@ export function computeWeekStats(state, dateKey) {
 }
 
 export function computeBlockStats(state, roleId, dateKey) {
-  const role = state.roles[roleId];
+  const canonical = normalizeRoleId(roleId) || roleId;
+  const role = state.roles[canonical];
   const start = role.blockStartDate || getWeekDates(dateKey)[0];
   let done = 0;
   let elapsed = 0;
@@ -408,7 +502,9 @@ export function computeBlockStats(state, roleId, dateKey) {
     elapsed += 1;
     const day = state.days[dKey];
     if (day) {
-      const roleMoves = day.moves.filter((m) => m.roleId === roleId);
+      const roleMoves = day.moves.filter(
+        (m) => (normalizeRoleId(m.roleId) || m.roleId) === canonical
+      );
       if (roleMoves.some((m) => m.done)) {
         done += 1;
       }
@@ -420,9 +516,9 @@ export function computeBlockStats(state, roleId, dateKey) {
   const fullBlockPct = Math.round((done / 28) * 100);
   const blockComplete = elapsed >= 28;
   return {
-    roleId,
+    roleId: canonical,
     level: role.blockLevel,
-    title: getBlockTitle(roleId, role.blockLevel),
+    title: getBlockTitle(canonical, role.blockLevel),
     startDate: start,
     endDate: addDays(start, 27),
     elapsedDays: elapsed,
@@ -438,8 +534,9 @@ export function computeBlockStats(state, roleId, dateKey) {
 }
 
 export function evaluateBlockAdvancement(state, roleId, dateKey) {
-  const role = state.roles[roleId];
-  const stats = computeBlockStats(state, roleId, dateKey);
+  const canonical = normalizeRoleId(roleId) || roleId;
+  const role = state.roles[canonical];
+  const stats = computeBlockStats(state, canonical, dateKey);
   const passed = stats.pct >= LEVEL_UP_BAR;
   const fromLevel = role.blockLevel;
   const nextStart = addDays(dateKey, 1);
@@ -476,6 +573,7 @@ export function evaluateBlockAdvancement(state, roleId, dateKey) {
 }
 
 export function computeMissStreak(state, roleId, dateKey) {
+  const canonical = normalizeRoleId(roleId) || roleId;
   let streak = 0;
   for (let offset = 1; offset <= 14; offset += 1) {
     const dKey = addDays(dateKey, -offset);
@@ -483,7 +581,9 @@ export function computeMissStreak(state, roleId, dateKey) {
     if (!day) {
       break;
     }
-    const roleMoves = day.moves.filter((m) => m.roleId === roleId);
+    const roleMoves = day.moves.filter(
+      (m) => (normalizeRoleId(m.roleId) || m.roleId) === canonical
+    );
     if (roleMoves.length === 0) {
       break;
     }
@@ -505,7 +605,7 @@ export function getYesterdayMissStatus(state, dateKey) {
   const missedRoles = [];
   for (const move of day.moves) {
     if (!move.done) {
-      missedRoles.push(state.roles[move.roleId]?.name || move.roleId);
+      missedRoles.push(getRoleDisplayName(state, move.roleId));
     }
   }
   const audited = Boolean(state.missAudits[yesterdayKey]);
@@ -657,6 +757,21 @@ export function exportBackup(state) {
   };
 }
 
+function resolveCandidateRoles(rawRoles) {
+  const mapped = {};
+  const legacyEntries = Object.entries(LEGACY_ROLE_ID_MAP);
+  for (let i = 0; i < ROLE_IDS.length; i += 1) {
+    const roleId = ROLE_IDS[i];
+    const [legacyId] = legacyEntries[i];
+    const source = rawRoles[roleId] || rawRoles[legacyId];
+    if (!source || typeof source !== "object") {
+      return null;
+    }
+    mapped[roleId] = source;
+  }
+  return mapped;
+}
+
 export function importBackup(rawInput) {
   let parsed;
   try {
@@ -676,7 +791,9 @@ export function importBackup(rawInput) {
     !candidate ||
     typeof candidate !== "object" ||
     !candidate.roles ||
-    !candidate.settings
+    typeof candidate.roles !== "object" ||
+    !candidate.settings ||
+    typeof candidate.settings !== "object"
   ) {
     return {
       ok: false,
@@ -684,62 +801,86 @@ export function importBackup(rawInput) {
     };
   }
 
+  const mappedRoles = resolveCandidateRoles(candidate.roles);
+  if (!mappedRoles) {
+    return {
+      ok: false,
+      error: "Backup is missing one or more of the three role configurations."
+    };
+  }
+
   for (const roleId of ROLE_IDS) {
-    if (!candidate.roles[roleId] || !candidate.roles[roleId].dailyTemplate) {
+    const r = mappedRoles[roleId];
+    if (
+      !String(r.name || "").trim() ||
+      !String(r.target2027 || "").trim() ||
+      !String(r.dailyTemplate || "").trim()
+    ) {
       return {
         ok: false,
-        error: `Backup is missing role configuration for ${roleId}.`
+        error: `Backup is missing role configuration for ${ROLE_SLOT_LABELS[roleId]}.`
       };
+    }
+    for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
+      if (!String(r.quarters?.[q] || "").trim()) {
+        return {
+          ok: false,
+          error: `Backup is missing ${q} milestone for ${String(r.name).trim()}.`
+        };
+      }
     }
   }
 
   const normalized = createDefaultState(candidate.createdAt || getTodayKey());
-  const defaultAthlete = {
-    target2027: normalized.roles.athlete.target2027,
-    dailyTemplate: normalized.roles.athlete.dailyTemplate,
-    quarters: { ...normalized.roles.athlete.quarters }
-  };
   normalized.settings = { ...normalized.settings, ...candidate.settings };
+  if (LEGACY_STARTER_VISION_MAP[normalized.settings.pinnedVisionId]) {
+    normalized.settings.pinnedVisionId =
+      LEGACY_STARTER_VISION_MAP[normalized.settings.pinnedVisionId];
+  }
+
   for (const roleId of ROLE_IDS) {
+    const src = mappedRoles[roleId];
+    const rawCover = src.coverVisionId || normalized.roles[roleId].coverVisionId;
     normalized.roles[roleId] = {
       ...normalized.roles[roleId],
-      ...candidate.roles[roleId],
+      ...src,
+      id: roleId,
+      name: String(src.name).trim(),
+      target2027: String(src.target2027).trim(),
+      dailyTemplate: String(src.dailyTemplate).trim(),
+      coverVisionId: LEGACY_STARTER_VISION_MAP[rawCover] || rawCover,
       quarters: {
-        ...normalized.roles[roleId].quarters,
-        ...(candidate.roles[roleId].quarters || {})
+        Q1: String(src.quarters?.Q1 || "").trim(),
+        Q2: String(src.quarters?.Q2 || "").trim(),
+        Q3: String(src.quarters?.Q3 || "").trim(),
+        Q4: String(src.quarters?.Q4 || "").trim()
       },
-      blockHistory: Array.isArray(candidate.roles[roleId].blockHistory)
-        ? candidate.roles[roleId].blockHistory
-        : []
+      blockHistory: Array.isArray(src.blockHistory) ? src.blockHistory : []
     };
   }
-  const athlete = normalized.roles.athlete;
-  if (athlete.target2027 === LEGACY_ATHLETE_DEFAULTS.target2027) {
-    athlete.target2027 = defaultAthlete.target2027;
-  }
-  if (athlete.dailyTemplate === LEGACY_ATHLETE_DEFAULTS.dailyTemplate) {
-    athlete.dailyTemplate = defaultAthlete.dailyTemplate;
-  }
-  for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
-    if (athlete.quarters[q] === LEGACY_ATHLETE_DEFAULTS.quarters[q]) {
-      athlete.quarters[q] = defaultAthlete.quarters[q];
-    }
-  }
-  normalized.days =
-    candidate.days && typeof candidate.days === "object" ? candidate.days : {};
-  for (const day of Object.values(normalized.days)) {
-    if (day && Array.isArray(day.moves)) {
-      for (const move of day.moves) {
-        if (
-          move &&
-          move.roleId === "athlete" &&
-          move.title === LEGACY_ATHLETE_DEFAULTS.dailyTemplate
-        ) {
-          move.title = athlete.dailyTemplate;
-        }
+
+  normalized.days = {};
+  if (candidate.days && typeof candidate.days === "object") {
+    for (const [dateKey, day] of Object.entries(candidate.days)) {
+      if (!day || typeof day !== "object" || !Array.isArray(day.moves)) {
+        continue;
       }
+      normalized.days[dateKey] = {
+        ...day,
+        dateKey: day.dateKey || dateKey,
+        moves: day.moves.map((move, idx) => {
+          const fallbackId = ROLE_IDS[idx] || "role1";
+          const canonical = normalizeRoleId(move?.roleId) || fallbackId;
+          return {
+            ...move,
+            roleId: canonical,
+            title: String(move?.title || normalized.roles[canonical].dailyTemplate)
+          };
+        })
+      };
     }
   }
+
   normalized.reviews =
     candidate.reviews && typeof candidate.reviews === "object"
       ? candidate.reviews
@@ -748,6 +889,9 @@ export function importBackup(rawInput) {
     candidate.missAudits && typeof candidate.missAudits === "object"
       ? candidate.missAudits
       : {};
+  normalized.setupCompleted =
+    candidate.setupCompleted !== false &&
+    ROLE_IDS.every((roleId) => isRoleConfigured(normalized.roles[roleId]));
 
   return { ok: true, state: normalized };
 }

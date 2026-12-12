@@ -1,7 +1,7 @@
 {
   "name": "2027 Command Center",
   "short_name": "2027 Center",
-  "description": "High-standard mobile command center for Athlete, Model, and Own boss in 2027.",
+  "description": "High-standard mobile command center for your three 2027 roles and daily non-negotiable moves.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

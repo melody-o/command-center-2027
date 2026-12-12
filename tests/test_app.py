@@ -1,31 +1,84 @@
 """Deterministic unit and asset tests for 2027 Command Center.
 
-Tests execute the real JavaScript logic in src/state.js and src/coach.js
-using macOS JavaScriptCore (jsc) and validate PWA manifest, Service Worker
-asset completeness, and SCR-27 exclusion guardrails.
+Executes the real JavaScript modules (src/state.js, src/coach.js, src/vision-db.js)
+in macOS JavaScriptCore (jsc) and validates PWA manifest, Service Worker precache
+behavior, and HTTP static serving.
 """
 
+import http.server
 import json
 import pathlib
 import re
 import subprocess
+import sys
+import threading
 import unittest
+import urllib.request
 
 APP_DIR = pathlib.Path(__file__).resolve().parent.parent
 JSC_BIN = pathlib.Path(
     "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
 )
 
+SAMPLE_USER_ROLES_JS = """
+const SAMPLE_ROLES = {
+    role1: {
+        name: "Distance Runner",
+        target2027: "Run a sub-3:05 marathon and hold 45 injury-free miles weekly.",
+        dailyTemplate: "60-min structured run and post-run strength work",
+        quarters: {
+            Q1: "Build aerobic base to 40 miles per week.",
+            Q2: "Complete 10-week half-marathon speed block.",
+            Q3: "Peak 18-mile marathon pace long runs.",
+            Q4: "Deliver sub-3:05 fall marathon finish."
+        }
+    },
+    role2: {
+        name: "Systems Architect",
+        target2027: "Lead core platform redesign and ship four reliability milestones.",
+        dailyTemplate: "90-min deep architecture design or production review before noon",
+        quarters: {
+            Q1: "Publish target architecture RFC and benchmark baseline.",
+            Q2: "Ship storage migration with zero downtime.",
+            Q3: "Cut tail latency by 40% across primary endpoints.",
+            Q4: "Complete multi-region failover verification."
+        }
+    },
+    role3: {
+        name: "Independent Writer",
+        target2027: "Publish technical handbook and grow 5,000 paid readers.",
+        dailyTemplate: "Write and edit 750 finished manuscript words",
+        quarters: {
+            Q1: "Draft chapters 1 through 4 and weekly essays.",
+            Q2: "Draft chapters 5 through 8 and technical diagrams.",
+            Q3: "Complete full technical review and revisions.",
+            Q4: "Release print and digital edition to 5,000 readers."
+        }
+    }
+};
+
+function createConfiguredState(dateKey) {
+    const s = createDefaultState(dateKey);
+    const res = completeGoalSetup(s, SAMPLE_ROLES, dateKey);
+    if (!res.ok) {
+        throw new Error("Sample setup failed: " + res.error);
+    }
+    return s;
+}
+"""
+
 
 def _strip_es_module_syntax(source: str) -> str:
-    # Remove import blocks and export keywords so jsc can evaluate modules in one scope
+    # jsc -e evaluates a single script scope without an ES module loader.
     cleaned = re.sub(r"import\s+\{[\s\S]*?\}\s+from\s+[\"'][^\"']+[\"'];?", "", source)
-    cleaned = re.sub(r"\bexport\s+(?=(?:const|let|var|function|async\s+function)\b)", "", cleaned)
+    cleaned = re.sub(
+        r"\bexport\s+(?=(?:const|let|var|function|async\s+function)\b)", "", cleaned
+    )
     return cleaned
 
 
 def run_js(snippet: str):
-    """Evaluate snippet with state, coach, and vision modules loaded in JavaScriptCore."""
+    """Evaluate snippet against real state, coach, and vision modules in JavaScriptCore."""
     state_src = _strip_es_module_syntax((APP_DIR / "src" / "state.js").read_text("utf-8"))
     coach_src = _strip_es_module_syntax((APP_DIR / "src" / "coach.js").read_text("utf-8"))
     vision_src = _strip_es_module_syntax((APP_DIR / "src" / "vision-db.js").read_text("utf-8"))
@@ -33,6 +86,7 @@ def run_js(snippet: str):
 {state_src}
 {coach_src}
 {vision_src}
+{SAMPLE_USER_ROLES_JS}
 const __result = (() => {{
 {snippet}
 }})();
@@ -51,31 +105,131 @@ print(JSON.stringify(__result));
 
 
 class CommandCenterStateTests(unittest.TestCase):
-    """Tests for SCR-27 state schema, binary scoring, 85% block gate, and modes."""
+    """Tests for first-launch goal setup, binary scoring, 85% block gate, and backup migration."""
 
     def test_default_state_matches_captain_answers_and_three_roles(self):
-        # Intent: SCR-27 submitted answers (phone-pwa, one-per-role, callout-sunday) and 3 roles
+        # Product spec: fresh state starts unconfigured with three blank role slots and default PWA/move/review settings.
         res = run_js("""
             const s = createDefaultState("2027-01-18");
             return {
                 schemaVersion: s.schemaVersion,
+                setupCompleted: s.setupCompleted,
+                isReady: isSetupComplete(s),
                 settings: s.settings,
                 roleIds: Object.keys(s.roles),
-                levels: ROLE_IDS.map((id) => s.roles[id].blockLevel)
+                levels: ROLE_IDS.map((id) => s.roles[id].blockLevel),
+                names: ROLE_IDS.map((id) => s.roles[id].name),
+                targets: ROLE_IDS.map((id) => s.roles[id].target2027),
+                templates: ROLE_IDS.map((id) => s.roles[id].dailyTemplate),
+                quarters: ROLE_IDS.map((id) => Object.values(s.roles[id].quarters))
             };
         """)
         self.assertEqual(res["schemaVersion"], 1)
+        self.assertFalse(res["setupCompleted"])
+        self.assertFalse(res["isReady"])
         self.assertEqual(res["settings"]["accessMode"], "phone-pwa")
         self.assertEqual(res["settings"]["dailyMovesMode"], "one-per-role")
         self.assertEqual(res["settings"]["missGateMode"], "callout-sunday")
-        self.assertEqual(res["roleIds"], ["athlete", "model", "boss"])
+        self.assertEqual(res["roleIds"], ["role1", "role2", "role3"])
         self.assertEqual(res["levels"], [1, 1, 1])
+        self.assertEqual(res["names"], ["", "", ""])
+        self.assertEqual(res["targets"], ["", "", ""])
+        self.assertEqual(res["templates"], ["", "", ""])
+        self.assertEqual(res["quarters"], [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]])
 
-    def test_binary_daily_scoring_and_undo(self):
-        # Intent: SCR-27 binary 0/1 scoring with zero partial credit and live recalculation
+    def test_first_launch_goal_setup_rejects_blank_fields_and_activates_custom_roles(self):
+        # Product spec: first-launch setup requires user-defined role names, 2027 targets, daily moves,
+        # and Q1-Q4 milestones before unlocking Today's moves and dynamic starter visions.
         res = run_js("""
             const s = createDefaultState("2027-01-18");
-            ensureDayRecord(s, "2027-01-18");
+            const missingName = completeGoalSetup(s, {
+                ...SAMPLE_ROLES,
+                role2: { ...SAMPLE_ROLES.role2, name: "   " }
+            }, "2027-01-18");
+            const missingQuarter = completeGoalSetup(s, {
+                ...SAMPLE_ROLES,
+                role3: {
+                    ...SAMPLE_ROLES.role3,
+                    quarters: { ...SAMPLE_ROLES.role3.quarters, Q3: "" }
+                }
+            }, "2027-01-18");
+            const readyBeforeValid = isSetupComplete(s);
+
+            const accepted = completeGoalSetup(s, SAMPLE_ROLES, "2027-01-18");
+            const readyAfterValid = isSetupComplete(s);
+            const dayMoves = s.days["2027-01-18"].moves.map((m) => ({
+                roleId: m.roleId,
+                title: m.title,
+                done: m.done
+            }));
+            const visions = getAllVisions([], s.roles);
+            updateRole(s, "role1", {
+                name: "Trail Ultrarunner",
+                dailyTemplate: "75-min trail climb and mobility",
+                dateKey: "2027-01-18"
+            });
+            const renamedVision = getAllVisions([], s.roles)[0];
+
+            return {
+                missingName,
+                missingQuarter,
+                readyBeforeValid,
+                acceptedOk: accepted.ok,
+                readyAfterValid,
+                dayMoves,
+                visionLabels: visions.map((v) => v.roleLabel),
+                visionCaptions: visions.map((v) => v.caption),
+                renamedRoleName: s.roles.role1.name,
+                renamedMoveTitle: s.days["2027-01-18"].moves[0].title,
+                renamedVisionLabel: renamedVision.roleLabel
+            };
+        """)
+        self.assertFalse(res["missingName"]["ok"])
+        self.assertEqual(res["missingName"]["roleId"], "role2")
+        self.assertEqual(res["missingName"]["field"], "name")
+        self.assertFalse(res["missingQuarter"]["ok"])
+        self.assertEqual(res["missingQuarter"]["roleId"], "role3")
+        self.assertEqual(res["missingQuarter"]["field"], "Q3")
+        self.assertFalse(res["readyBeforeValid"])
+
+        self.assertTrue(res["acceptedOk"])
+        self.assertTrue(res["readyAfterValid"])
+        self.assertEqual(
+            res["dayMoves"],
+            [
+                {
+                    "roleId": "role1",
+                    "title": "60-min structured run and post-run strength work",
+                    "done": False,
+                },
+                {
+                    "roleId": "role2",
+                    "title": "90-min deep architecture design or production review before noon",
+                    "done": False,
+                },
+                {
+                    "roleId": "role3",
+                    "title": "Write and edit 750 finished manuscript words",
+                    "done": False,
+                },
+            ],
+        )
+        self.assertEqual(
+            res["visionLabels"],
+            ["Distance Runner", "Systems Architect", "Independent Writer", "2027 Standard"],
+        )
+        self.assertEqual(
+            res["visionCaptions"][0],
+            "Run a sub-3:05 marathon and hold 45 injury-free miles weekly.",
+        )
+        self.assertEqual(res["renamedRoleName"], "Trail Ultrarunner")
+        self.assertEqual(res["renamedMoveTitle"], "75-min trail climb and mobility")
+        self.assertEqual(res["renamedVisionLabel"], "Trail Ultrarunner")
+
+    def test_binary_daily_scoring_and_undo(self):
+        # Product spec: binary 0/1 move completion with zero partial credit and live undo recalculation.
+        res = run_js("""
+            const s = createConfiguredState("2027-01-18");
             const s0 = computeTodayStats(s, "2027-01-18");
             toggleDailyMove(s, "2027-01-18", 0);
             const s1 = computeTodayStats(s, "2027-01-18");
@@ -91,14 +245,13 @@ class CommandCenterStateTests(unittest.TestCase):
         self.assertEqual(res["s3"]["done"], 3)
         self.assertTrue(res["s3"]["passed"])
         self.assertEqual(res["s2"]["done"], 2)
-        self.assertEqual(res["s2"]["remainingRoles"], ["Model"])
+        self.assertEqual(res["s2"]["remainingRoles"], ["Systems Architect"])
 
     def test_weekly_85_percent_threshold(self):
-        # Intent: SCR-27 85% weekly bar (18/21 = 86% meets bar; 17/21 = 81% misses bar)
+        # Product spec: 85% weekly execution bar (18/21 = 86% meets bar; 17/21 = 81% misses bar).
         res = run_js("""
-            const s = createDefaultState("2027-01-18");
-            const weekDates = getWeekDates("2027-01-24"); // Mon Jan 18 .. Sun Jan 24
-            // Complete 18 of 21 moves (6 days full, Sunday 0/3)
+            const s = createConfiguredState("2027-01-18");
+            const weekDates = getWeekDates("2027-01-24");
             for (let i = 0; i < 6; i += 1) {
                 toggleDailyMove(s, weekDates[i], 0);
                 toggleDailyMove(s, weekDates[i], 1);
@@ -106,7 +259,6 @@ class CommandCenterStateTests(unittest.TestCase):
             }
             ensureDayRecord(s, weekDates[6]);
             const at18 = computeWeekStats(s, weekDates[6]);
-            // Undo one move -> 17 of 21 = 81%
             toggleDailyMove(s, weekDates[5], 2);
             const at17 = computeWeekStats(s, weekDates[6]);
             return { at18, at17 };
@@ -120,13 +272,11 @@ class CommandCenterStateTests(unittest.TestCase):
         self.assertFalse(res["at17"]["metBar"])
 
     def test_four_week_block_advances_at_85_and_repeats_below_85(self):
-        # Intent: SCR-27 4-week progressive challenge block gated at 85% (24/28 unlocks; 23/28 repeats)
+        # Product spec: 4-week progressive challenge block gated at 85% (24/28 unlocks; 23/28 repeats).
         res = run_js("""
-            const s = createDefaultState("2027-01-04");
-            s.roles.athlete.blockStartDate = "2027-01-04";
-            s.roles.model.blockStartDate = "2027-01-04";
-            // Athlete completes 24 of 28 days (86%) -> unlocks Block 2
-            // Model completes 23 of 28 days (82%) -> repeats Block 1
+            const s = createConfiguredState("2027-01-04");
+            s.roles.role1.blockStartDate = "2027-01-04";
+            s.roles.role2.blockStartDate = "2027-01-04";
             for (let i = 0; i < 28; i += 1) {
                 const dKey = addDays("2027-01-04", i);
                 ensureDayRecord(s, dKey);
@@ -134,24 +284,24 @@ class CommandCenterStateTests(unittest.TestCase):
                 if (i < 23) toggleDailyMove(s, dKey, 1);
             }
             const endDay = addDays("2027-01-04", 27);
-            const athleteEval = evaluateBlockAdvancement(s, "athlete", endDay);
-            const modelEval = evaluateBlockAdvancement(s, "model", endDay);
+            const role1Eval = evaluateBlockAdvancement(s, "role1", endDay);
+            const role2Eval = evaluateBlockAdvancement(s, "role2", endDay);
             return {
-                athleteEval,
-                modelEval,
-                athleteLevel: s.roles.athlete.blockLevel,
-                modelLevel: s.roles.model.blockLevel
+                role1Eval,
+                role2Eval,
+                role1Level: s.roles.role1.blockLevel,
+                role2Level: s.roles.role2.blockLevel
             };
         """)
-        self.assertEqual(res["athleteEval"]["outcome"], "unlocked")
-        self.assertEqual(res["athleteLevel"], 2)
-        self.assertEqual(res["modelEval"]["outcome"], "repeat")
-        self.assertEqual(res["modelLevel"], 1)
+        self.assertEqual(res["role1Eval"]["outcome"], "unlocked")
+        self.assertEqual(res["role1Level"], 2)
+        self.assertEqual(res["role2Eval"]["outcome"], "repeat")
+        self.assertEqual(res["role2Level"], 1)
 
     def test_blunt_coach_verdict_reacts_to_scores_and_misses(self):
-        # Intent: SCR-27 deterministic blunt coach voice driven by live percentages and miss streaks
+        # Product spec: deterministic direct coach feedback driven by live percentages and miss streaks.
         res = run_js("""
-            const s = createDefaultState("2027-01-20");
+            const s = createConfiguredState("2027-01-20");
             const v0 = getCoachVerdict(s, "2027-01-20");
             toggleDailyMove(s, "2027-01-18", 0);
             toggleDailyMove(s, "2027-01-18", 1);
@@ -171,186 +321,205 @@ class CommandCenterStateTests(unittest.TestCase):
         self.assertIn("100%", res["v3"]["message"])
 
     def test_q2_flexible_three_and_q3_morning_audit_modes(self):
-        # Intent: SCR-27 Question 2 flexible-three role stacking and Question 3 morning-audit gate
+        # Product spec: flexible-three role stacking mode and morning-audit miss-cause gate.
         res = run_js("""
-            const s = createDefaultState("2027-01-19");
+            const s = createConfiguredState("2027-01-19");
             s.settings.dailyMovesMode = "flexible-three";
             s.settings.missGateMode = "morning-audit";
-            // Yesterday missed Model (slot 1)
             toggleDailyMove(s, "2027-01-18", 0);
             toggleDailyMove(s, "2027-01-18", 2);
             const beforeAudit = getYesterdayMissStatus(s, "2027-01-19");
-            saveMissAudit(s, "2027-01-18", "Delayed agency emails past 8pm");
+            saveMissAudit(s, "2027-01-18", "Allowed late meetings to overrun deep work block");
             const afterAudit = getYesterdayMissStatus(s, "2027-01-19");
-            setDailyMoveRole(s, "2027-01-19", 1, "athlete");
+            setDailyMoveRole(s, "2027-01-19", 1, "role1");
             const stackedRole = s.days["2027-01-19"].moves[1].roleId;
             return { beforeAudit, afterAudit, stackedRole };
         """)
         self.assertTrue(res["beforeAudit"]["needsAudit"])
-        self.assertEqual(res["beforeAudit"]["missedRoles"], ["Model"])
+        self.assertEqual(res["beforeAudit"]["missedRoles"], ["Systems Architect"])
         self.assertFalse(res["afterAudit"]["needsAudit"])
-        self.assertEqual(res["stackedRole"], "athlete")
+        self.assertEqual(res["stackedRole"], "role1")
 
     def test_weekly_review_and_52_week_grid(self):
-        # Intent: SCR-27 Weekly review What moved / What slipped and 52-week 2027 grid
+        # Product spec: weekly review What moved / What slipped buckets and 52-week 2027 scoreboard grid.
         res = run_js("""
-            const s = createDefaultState("2027-01-18");
+            const s = createConfiguredState("2027-01-18");
             const weekDates = getWeekDates("2027-01-24");
-            // Athlete 7/7 (100%), Own boss 6/7 (86%), Model 3/7 (43%)
             for (let i = 0; i < 7; i += 1) {
                 toggleDailyMove(s, weekDates[i], 0);
                 if (i < 6) toggleDailyMove(s, weekDates[i], 2);
                 if (i < 3) toggleDailyMove(s, weekDates[i], 1);
             }
-            saveWeeklyReview(s, weekDates[0], "Send Model pitches before 10am daily.");
+            saveWeeklyReview(s, weekDates[0], "Lock architecture review block at 8:30am daily.");
             const review = computeWeeklyReview(s, weekDates[6]);
             const grid = computeYearGrid(s, weekDates[6]);
             return { review, gridLength: grid.length };
         """)
-        self.assertEqual([r["roleId"] for r in res["review"]["whatMoved"]], ["athlete", "boss"])
-        self.assertEqual([r["roleId"] for r in res["review"]["whatSlipped"]], ["model"])
-        self.assertEqual(res["review"]["nextWeekFocus"], "Send Model pitches before 10am daily.")
+        self.assertEqual([r["roleId"] for r in res["review"]["whatMoved"]], ["role1", "role3"])
+        self.assertEqual([r["roleId"] for r in res["review"]["whatSlipped"]], ["role2"])
+        self.assertEqual(
+            res["review"]["nextWeekFocus"],
+            "Lock architecture review block at 8:30am daily.",
+        )
         self.assertEqual(res["gridLength"], 52)
 
     def test_json_backup_round_trip_and_validation(self):
-        # Intent: SCR-27 JSON export/import round-trip and malformed input rejection
+        # Product spec: JSON backup export/import round-trip and rejection of malformed or unconfigured payloads.
         res = run_js("""
-            const s = createDefaultState("2027-01-18");
+            const s = createConfiguredState("2027-01-18");
             toggleDailyMove(s, "2027-01-18", 0);
-            updateRole(s, "model", { target2027: "Signed in NY and LA + 15 bookings." });
+            updateRole(s, "role2", { target2027: "Ship multi-region platform with 99.99% uptime." });
             const exported = JSON.stringify(exportBackup(s));
             const restored = importBackup(exported);
             const invalid = importBackup("{not valid json");
             const missingRoles = importBackup(JSON.stringify({ app: "command-center-2027", data: {} }));
+            const unconfigured = importBackup(JSON.stringify(exportBackup(createDefaultState("2027-01-18"))));
             return {
                 ok: restored.ok,
+                ready: isSetupComplete(restored.state),
                 done0: restored.state.days["2027-01-18"].moves[0].done,
-                modelTarget: restored.state.roles.model.target2027,
+                role2Target: restored.state.roles.role2.target2027,
                 invalidOk: invalid.ok,
-                missingRolesOk: missingRoles.ok
+                missingRolesOk: missingRoles.ok,
+                unconfiguredOk: unconfigured.ok
             };
         """)
         self.assertTrue(res["ok"])
+        self.assertTrue(res["ready"])
         self.assertTrue(res["done0"])
-        self.assertEqual(res["modelTarget"], "Signed in NY and LA + 15 bookings.")
+        self.assertEqual(res["role2Target"], "Ship multi-region platform with 99.99% uptime.")
         self.assertFalse(res["invalidOk"])
         self.assertFalse(res["missingRolesOk"])
+        self.assertFalse(res["unconfiguredOk"])
 
     def test_athlete_defaults_and_cached_v1_migration_use_jiu_jitsu_training(self):
-        # Intent: User request replacing track-running and threshold-interval Athlete defaults
-        # with jiu-jitsu training, and migrating untouched v1 running defaults in localStorage.
+        # Product spec: fresh launch carries zero personal or track-running defaults while existing saved
+        # localStorage profiles with legacy athlete/model/boss keys migrate cleanly to role1/role2/role3.
         res = run_js("""
             const fresh = createDefaultState("2027-01-18");
-            ensureDayRecord(fresh, "2027-01-18");
-            const freshBlocks = Array.from({ length: 13 }, (_, idx) => getBlockTitle("athlete", idx + 1));
-            const athleteVision = getAllVisions([]).find((item) => item.id === "starter-athlete");
+            const freshBlocks = Array.from({ length: 13 }, (_, idx) => getBlockTitle("role1", idx + 1));
+            const freshVisions = getAllVisions([], fresh.roles);
 
-            const cachedV1 = createDefaultState("2026-12-11");
-            cachedV1.roles.athlete.target2027 = "Podium race standard and sculpted conditioning.";
-            cachedV1.roles.athlete.dailyTemplate = "45-min threshold intervals and mobility";
-            cachedV1.roles.athlete.quarters = {
-                Q1: "Build threshold base and unbroken training rhythm.",
-                Q2: "Hit spring race qualifying pace and peak power.",
-                Q3: "Hold podium conditioning through summer races.",
-                Q4: "Finish 2027 faster and stronger than every prior block."
-            };
-            cachedV1.days["2026-12-11"] = {
-                dateKey: "2026-12-11",
-                moves: [
-                    {
-                        roleId: "athlete",
-                        title: "45-min threshold intervals and mobility",
-                        done: true,
-                        completedAt: "2026-12-11T18:00:00.000Z"
+            const legacySaved = {
+                schemaVersion: 1,
+                year: 2027,
+                createdAt: "2026-12-11",
+                settings: {
+                    accessMode: "phone-pwa",
+                    dailyMovesMode: "one-per-role",
+                    missGateMode: "callout-sunday",
+                    pinnedVisionId: "starter-model"
+                },
+                roles: {
+                    athlete: {
+                        id: "athlete",
+                        name: "Jiu-Jitsu Competitor",
+                        target2027: "IBJJF Pans podium and sharp mat conditioning.",
+                        quarters: {
+                            Q1: "Build mat base and drilling volume.",
+                            Q2: "Sharpen guard retention and passing.",
+                            Q3: "Peak through summer open tournaments.",
+                            Q4: "Close 2027 at competition standard."
+                        },
+                        dailyTemplate: "60-min no-gi positional sparring and mobility",
+                        blockLevel: 2,
+                        blockStartDate: "2026-12-07",
+                        blockHistory: [],
+                        coverVisionId: "starter-athlete"
                     },
-                    {
-                        roleId: "model",
-                        title: cachedV1.roles.model.dailyTemplate,
-                        done: false,
-                        completedAt: null
+                    model: {
+                        id: "model",
+                        name: "Commercial Talent",
+                        target2027: "12 booked campaigns.",
+                        quarters: { Q1: "Q1 book", Q2: "Q2 tests", Q3: "Q3 bookings", Q4: "Q4 roster" },
+                        dailyTemplate: "Send 2 casting submissions",
+                        blockLevel: 1,
+                        blockStartDate: "2026-12-07",
+                        blockHistory: [],
+                        coverVisionId: "starter-model"
                     },
-                    {
-                        roleId: "boss",
-                        title: cachedV1.roles.boss.dailyTemplate,
-                        done: false,
-                        completedAt: null
+                    boss: {
+                        id: "boss",
+                        name: "Studio Founder",
+                        target2027: "Self-funded studio revenue.",
+                        quarters: { Q1: "Q1 offer", Q2: "Q2 clients", Q3: "Q3 scale", Q4: "Q4 retainers" },
+                        dailyTemplate: "Publish 1 client case study",
+                        blockLevel: 1,
+                        blockStartDate: "2026-12-07",
+                        blockHistory: [],
+                        coverVisionId: "starter-boss"
                     }
-                ]
+                },
+                days: {
+                    "2026-12-11": {
+                        dateKey: "2026-12-11",
+                        moves: [
+                            {
+                                roleId: "athlete",
+                                title: "60-min no-gi positional sparring and mobility",
+                                done: true,
+                                completedAt: "2026-12-11T18:00:00.000Z"
+                            },
+                            { roleId: "model", title: "Send 2 casting submissions", done: false, completedAt: null },
+                            { roleId: "boss", title: "Publish 1 client case study", done: false, completedAt: null }
+                        ]
+                    }
+                },
+                reviews: {},
+                missAudits: {}
             };
+
             const store = {
-                data: { [STORAGE_KEY]: JSON.stringify(cachedV1) },
+                data: { [STORAGE_KEY]: JSON.stringify(legacySaved) },
                 getItem(k) { return this.data[k] || null; },
-                setItem(k, v) { this.data[k] = v; }
+                setItem(k) { return k; }
             };
             const migrated = loadState(store);
-
-            const customized = createDefaultState("2026-12-11");
-            customized.roles.athlete.target2027 = "IBJJF Pans gold medal.";
-            customized.roles.athlete.dailyTemplate = "60-min no-gi positional sparring";
-            customized.days["2026-12-11"] = {
-                dateKey: "2026-12-11",
-                moves: [
-                    { roleId: "athlete", title: "60-min no-gi positional sparring", done: false, completedAt: null },
-                    { roleId: "model", title: customized.roles.model.dailyTemplate, done: false, completedAt: null },
-                    { roleId: "boss", title: customized.roles.boss.dailyTemplate, done: false, completedAt: null }
-                ]
-            };
-            const preserved = importBackup(JSON.stringify(customized)).state;
+            const migratedPhotos = getAllVisions(
+                [{ id: "photo-1", roleId: "athlete", theme: "athlete", caption: "Mat work", isStarter: false }],
+                migrated.roles
+            );
 
             return {
-                freshAthlete: fresh.roles.athlete,
-                freshMoveTitle: fresh.days["2027-01-18"].moves[0].title,
+                freshReady: isSetupComplete(fresh),
                 freshBlocks,
-                athleteVisionCaption: athleteVision ? athleteVision.caption : null,
-                migratedAthlete: migrated.roles.athlete,
-                migratedMove: migrated.days["2026-12-11"].moves[0],
-                preservedTarget: preserved.roles.athlete.target2027,
-                preservedTemplate: preserved.roles.athlete.dailyTemplate,
-                preservedMoveTitle: preserved.days["2026-12-11"].moves[0].title
+                freshVisions,
+                migratedReady: isSetupComplete(migrated),
+                migratedPinned: migrated.settings.pinnedVisionId,
+                migratedRole1: migrated.roles.role1,
+                migratedMove0: migrated.days["2026-12-11"].moves[0],
+                migratedPhoto0: migratedPhotos[0]
             };
         """)
-        expected_template = "45-min jiu-jitsu drilling, live rounds, and mobility"
-        expected_target = "Tournament podium standard and sharp mat conditioning."
-        self.assertEqual(res["freshAthlete"]["dailyTemplate"], expected_template)
-        self.assertEqual(res["freshAthlete"]["target2027"], expected_target)
-        self.assertEqual(res["freshMoveTitle"], expected_template)
-        self.assertEqual(res["freshBlocks"][0], "Mat base & drilling")
-        self.assertEqual(res["freshBlocks"][1], "Guard retention")
-        self.assertEqual(res["freshBlocks"][11], "Competition peak")
-        self.assertEqual(res["athleteVisionCaption"], "Championship jiu-jitsu built in daily mat reps.")
-        for text in [
-            res["freshAthlete"]["dailyTemplate"],
-            res["freshAthlete"]["target2027"],
-            *res["freshAthlete"]["quarters"].values(),
-            *res["freshBlocks"],
-            res["athleteVisionCaption"],
-        ]:
-            self.assertNotIn("threshold", text.lower())
+        self.assertFalse(res["freshReady"])
+        self.assertEqual(res["freshBlocks"][0], "Foundation & cadence")
+        self.assertEqual(res["freshBlocks"][12], "2027 standard lock")
+        for item in res["freshVisions"]:
+            for personal_term in ("athlete", "model", "own boss", "jiu-jitsu", "threshold", "agency", "reel"):
+                self.assertNotIn(personal_term, item["roleLabel"].lower())
+                self.assertNotIn(personal_term, item["caption"].lower())
+        for block_title in res["freshBlocks"]:
+            for domain_term in ("threshold", "jiu-jitsu", "agency", "runway", "offer engine"):
+                self.assertNotIn(domain_term, block_title.lower())
 
-        self.assertEqual(res["migratedAthlete"]["dailyTemplate"], expected_template)
-        self.assertEqual(res["migratedAthlete"]["target2027"], expected_target)
-        self.assertEqual(
-            res["migratedAthlete"]["quarters"]["Q1"],
-            "Build jiu-jitsu mat base, drilling volume, and unbroken training rhythm.",
-        )
-        self.assertEqual(
-            res["migratedAthlete"]["quarters"]["Q4"],
-            "Finish 2027 sharper and stronger on the mat than every prior block.",
-        )
-        self.assertEqual(res["migratedMove"]["title"], expected_template)
-        self.assertTrue(res["migratedMove"]["done"])
-        self.assertEqual(res["migratedMove"]["completedAt"], "2026-12-11T18:00:00.000Z")
-
-        self.assertEqual(res["preservedTarget"], "IBJJF Pans gold medal.")
-        self.assertEqual(res["preservedTemplate"], "60-min no-gi positional sparring")
-        self.assertEqual(res["preservedMoveTitle"], "60-min no-gi positional sparring")
+        self.assertTrue(res["migratedReady"])
+        self.assertEqual(res["migratedPinned"], "starter-role2")
+        self.assertEqual(res["migratedRole1"]["name"], "Jiu-Jitsu Competitor")
+        self.assertEqual(res["migratedRole1"]["blockLevel"], 2)
+        self.assertEqual(res["migratedRole1"]["coverVisionId"], "starter-role1")
+        self.assertEqual(res["migratedMove0"]["roleId"], "role1")
+        self.assertTrue(res["migratedMove0"]["done"])
+        self.assertEqual(res["migratedMove0"]["completedAt"], "2026-12-11T18:00:00.000Z")
+        self.assertEqual(res["migratedPhoto0"]["roleId"], "role1")
+        self.assertEqual(res["migratedPhoto0"]["theme"], "role1")
+        self.assertEqual(res["migratedPhoto0"]["roleLabel"], "Jiu-Jitsu Competitor")
 
 
 class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
     """Tests for PWA manifest, Service Worker precache completeness, and scope guardrails."""
 
     def test_manifest_and_service_worker_assets_exist(self):
-        # Intent: SCR-27 offline PWA manifest and Service Worker asset completeness
+        # Product spec: standalone offline PWA manifest icons and Service Worker precache asset list.
         manifest_path = APP_DIR / "manifest.webmanifest"
         manifest = json.loads(manifest_path.read_text("utf-8"))
         self.assertEqual(manifest["display"], "standalone")
@@ -371,14 +540,9 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
             self.assertTrue(target.exists(), f"Missing sw.js precache asset: {asset}")
 
     def test_static_server_serves_app_shell_with_pwa_mime_types(self):
-        # Intent: SCR-27 local server and PWA asset serving with proper manifest and JS MIME types
-        import http.server
-        import socketserver
-        import threading
-        import urllib.request
-        import sys
-
-        sys.path.insert(0, str(APP_DIR))
+        # Product spec: HTTP static server serves first-launch setup shell and PWA manifest/JS MIME types.
+        if str(APP_DIR) not in sys.path:
+            sys.path.insert(0, str(APP_DIR))
         import serve
 
         handler = lambda *a, **kw: serve.QuietHandler(*a, directory=str(APP_DIR), **kw)
@@ -387,6 +551,12 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as resp:
+                self.assertEqual(resp.status, 200)
+                html = resp.read().decode("utf-8")
+                self.assertIn("data-setup-panel", html)
+                self.assertIn("data-setup-form", html)
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/manifest.webmanifest") as resp:
                 self.assertEqual(resp.status, 200)
                 self.assertIn("application/manifest+json", resp.headers.get("Content-Type", ""))
@@ -401,10 +571,9 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
             server.server_close()
 
     def test_coach_and_default_templates_enforce_high_standard_behavior(self):
-        # Intent: Verbatim user words excluding gentle self-care prompts in default templates and coach output
+        # Product spec: coach output maintains direct execution framing without gentle self-care prompts.
         res = run_js("""
-            const s = createDefaultState("2027-01-18");
-            const templates = ROLE_IDS.map((id) => s.roles[id].dailyTemplate.toLowerCase());
+            const s = createConfiguredState("2027-01-18");
             const coachMessages = [];
             coachMessages.push(getCoachVerdict(s, "2027-01-18").message.toLowerCase());
             toggleDailyMove(s, "2027-01-18", 0);
@@ -413,16 +582,20 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
             coachMessages.push(getCoachVerdict(s, "2027-01-18").message.toLowerCase());
             toggleDailyMove(s, "2027-01-18", 2);
             coachMessages.push(getCoachVerdict(s, "2027-01-18").message.toLowerCase());
-            return { templates, coachMessages };
+            return { coachMessages };
         """)
-        for text in res["templates"] + res["coachMessages"]:
+        for text in res["coachMessages"]:
             for forbidden in ("drink water", "brush your teeth", "depression", "mood check-in"):
                 self.assertNotIn(forbidden, text)
 
     def test_service_worker_install_bypasses_http_cache_and_prunes_old_shell(self):
-        # Intent: Bug fix ensuring cc27-shell-v2 precache bypasses stale HTTP disk cache
-        # (GitHub Pages max-age=600) and deletes cc27-shell-v1 before claiming clients.
+        # Intent: Bug fix ensuring Service Worker precache bypasses stale HTTP disk cache
+        # (GitHub Pages max-age=600) and prunes prior cc27-shell-* caches before claiming clients.
         sw_src = (APP_DIR / "sw.js").read_text("utf-8")
+        cache_match = re.search(r'CACHE_NAME\s*=\s*"([^"]+)"', sw_src)
+        self.assertIsNotNone(cache_match)
+        expected_cache = cache_match.group(1)
+
         script = f"""
         const listeners = {{}};
         let skipWaitingCalled = false;
@@ -460,7 +633,7 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
             keys() {{
                 return {{
                     then(fn) {{
-                        fn(["cc27-shell-v1", "cc27-shell-v2"]);
+                        fn(["cc27-shell-v1", "cc27-shell-v2", "{expected_cache}"]);
                         return {{ then(next) {{ return next(); }} }};
                     }}
                 }};
@@ -502,12 +675,12 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
         if proc.returncode != 0:
             self.fail(f"jsc sw.js evaluation failed: {proc.stderr or proc.stdout}")
         res = json.loads([line for line in proc.stdout.splitlines() if line.strip()][-1])
-        self.assertEqual(res["openedCache"], "cc27-shell-v2")
+        self.assertEqual(res["openedCache"], expected_cache)
         self.assertEqual(res["requestCount"], 11)
         self.assertEqual(res["cacheModes"], ["reload"])
         self.assertTrue(res["skipWaitingCalled"])
         self.assertTrue(res["skipWaitingAfterAddAll"])
-        self.assertEqual(res["deletedCaches"], ["cc27-shell-v1"])
+        self.assertEqual(res["deletedCaches"], ["cc27-shell-v1", "cc27-shell-v2"])
         self.assertTrue(res["claimCalled"])
 
 

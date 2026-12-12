@@ -1,12 +1,13 @@
 # 2027 Command Center
 
-A mobile-first, offline-ready Progressive Web App (PWA) designed to hold a high execution standard across three 2027 roles: **Athlete**, **Model**, and **Own boss**.
+A mobile-first, offline-ready Progressive Web App (PWA) designed to hold a high execution standard across three custom 2027 roles.
 
 ## Features
 
+- **First-launch goal setup**: New users define their own three 2027 roles, annual targets, Q1–Q4 milestones, and daily non-negotiable moves on first launch (or restore from a JSON backup), with no pre-filled personal defaults.
 - **Today's focus**: Pinned inspiration photo banner, live Today / This week / 85% Level-up bar scoreboard, blunt data-driven coach verdict, and exactly three binary daily moves (done or missed, zero partial credit).
-- **Vision board**: Upload inspiration photos from your phone Camera Roll, auto-resized to 1280px and stored offline in `IndexedDB`, filterable by role, with one-tap pinning to Today and role covers.
-- **Roles & 4-week blocks**: Editable 2027 targets, Q1–Q4 milestones, daily non-negotiable templates, and 13 progressive 4-week challenge blocks per role that unlock the next tier only at 85% or higher execution.
+- **Vision board**: Upload inspiration photos from your phone Camera Roll, auto-resized to 1280px and stored offline in `IndexedDB`, filterable by your custom roles, with one-tap pinning to Today and role covers.
+- **Roles & 4-week blocks**: Editable role names, 2027 targets, Q1–Q4 milestones, daily non-negotiable templates, and 13 progressive 4-week challenge blocks per role that unlock the next tier only at 85% or higher execution.
 - **Weekly review & 2027 scoreboard**: Automatic What moved (85%+) and What slipped (<85%) summaries, locked Next week's focus, per-role weekly bars, and a 52-week 2027 grid.
 - **Private on-device storage & JSON backups**: All goals, scores, reviews, and photos stay on your phone with phone Share-sheet and JSON download/restore backups.
 
