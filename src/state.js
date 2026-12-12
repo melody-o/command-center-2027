@@ -6,18 +6,18 @@ export const ROLE_IDS = ["athlete", "model", "boss"];
 
 export const DEFAULT_BLOCK_TITLES = {
   athlete: [
-    "Base speed",
-    "Threshold engine",
-    "Race sharpness",
-    "Power & posture",
-    "Aerobic ceiling",
-    "Sprint mechanics",
-    "Mid-season peak",
-    "Strength durability",
-    "Tempo mastery",
-    "Autumn race block",
-    "Conditioning edge",
-    "Championship taper",
+    "Mat base & drilling",
+    "Guard retention",
+    "Passing & top pressure",
+    "Takedowns & grips",
+    "Submission chains",
+    "Positional escapes",
+    "Competition rounds",
+    "Mat conditioning",
+    "Scramble & transitions",
+    "Tournament camp",
+    "Match pacing",
+    "Competition peak",
     "2027 standard lock"
   ],
   model: [
@@ -68,14 +68,14 @@ export function createDefaultState(referenceDateKey = null) {
       athlete: {
         id: "athlete",
         name: "Athlete",
-        target2027: "Podium race standard and sculpted conditioning.",
+        target2027: "Tournament podium standard and sharp mat conditioning.",
         quarters: {
-          Q1: "Build threshold base and unbroken training rhythm.",
-          Q2: "Hit spring race qualifying pace and peak power.",
-          Q3: "Hold podium conditioning through summer races.",
-          Q4: "Finish 2027 faster and stronger than every prior block."
+          Q1: "Build jiu-jitsu mat base, drilling volume, and unbroken training rhythm.",
+          Q2: "Sharpen competition rounds, guard retention, and top pressure.",
+          Q3: "Hold tournament conditioning and peak through summer opens.",
+          Q4: "Finish 2027 sharper and stronger on the mat than every prior block."
         },
-        dailyTemplate: "45-min threshold intervals and mobility",
+        dailyTemplate: "45-min jiu-jitsu drilling, live rounds, and mobility",
         blockLevel: 1,
         blockStartDate: getWeekDates(todayKey)[0],
         blockHistory: [],

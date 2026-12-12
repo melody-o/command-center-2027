@@ -1,4 +1,4 @@
-const CACHE_NAME = "cc27-shell-v1";
+const CACHE_NAME = "cc27-shell-v2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
