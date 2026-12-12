@@ -18,7 +18,7 @@
     <header class="app-header">
       <div class="brand-group">
         <h1 class="brand-title">2027 Command Center</h1>
-        <span class="cycle-pill" data-cycle-pill>Quarter 1 · Week 1</span>
+        <span class="cycle-pill" data-cycle-pill>First-launch setup</span>
       </div>
       <button type="button" class="icon-pill-btn" data-open-settings aria-label="Open backup and settings">
         Backup
@@ -26,14 +26,159 @@
     </header>
 
     <main class="app-main">
+      <section class="setup-panel" data-setup-panel aria-label="First-launch 2027 goal setup" hidden>
+        <div class="panel-intro">
+          <h2 class="section-title">Set your 2027 standard</h2>
+          <p class="section-sub">Define your three 2027 roles, annual targets, quarterly milestones, and daily non-negotiable moves. Stored privately on this device.</p>
+        </div>
+
+        <div class="setup-stepper" role="group" aria-label="Choose role to configure">
+          <button type="button" class="setup-step-pill" data-setup-step="role1" aria-pressed="true">1 · Role 1</button>
+          <button type="button" class="setup-step-pill" data-setup-step="role2" aria-pressed="false">2 · Role 2</button>
+          <button type="button" class="setup-step-pill" data-setup-step="role3" aria-pressed="false">3 · Role 3</button>
+        </div>
+
+        <form class="setup-card" data-setup-form novalidate>
+          <fieldset class="setup-fieldset" data-setup-fieldset="role1">
+            <legend class="sr-only">Role 1 goals</legend>
+            <div class="setup-card-head">
+              <span class="setup-role-kicker">Role 1 of 3</span>
+              <span class="setup-role-status" data-setup-status="role1">Required</span>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role1-name">Role name</label>
+              <input id="setup-role1-name" type="text" class="text-input" data-setup-input="role1:name" maxlength="40" placeholder="Name this 2027 role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role1-target">2027 target</label>
+              <input id="setup-role1-target" type="text" class="text-input" data-setup-input="role1:target2027" maxlength="140" placeholder="Concrete 2027 outcome for this role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role1-daily">Daily non-negotiable move</label>
+              <input id="setup-role1-daily" type="text" class="text-input" data-setup-input="role1:dailyTemplate" maxlength="120" placeholder="One binary daily action (done or missed)" required>
+            </div>
+            <div class="setup-quarters-grid">
+              <div class="setup-field">
+                <label class="field-label" for="setup-role1-q1">Q1 milestone</label>
+                <input id="setup-role1-q1" type="text" class="text-input" data-setup-input="role1:Q1" maxlength="120" placeholder="Jan–Mar target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role1-q2">Q2 milestone</label>
+                <input id="setup-role1-q2" type="text" class="text-input" data-setup-input="role1:Q2" maxlength="120" placeholder="Apr–Jun target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role1-q3">Q3 milestone</label>
+                <input id="setup-role1-q3" type="text" class="text-input" data-setup-input="role1:Q3" maxlength="120" placeholder="Jul–Sep target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role1-q4">Q4 milestone</label>
+                <input id="setup-role1-q4" type="text" class="text-input" data-setup-input="role1:Q4" maxlength="120" placeholder="Oct–Dec target" required>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="setup-fieldset" data-setup-fieldset="role2" hidden>
+            <legend class="sr-only">Role 2 goals</legend>
+            <div class="setup-card-head">
+              <span class="setup-role-kicker">Role 2 of 3</span>
+              <span class="setup-role-status" data-setup-status="role2">Required</span>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role2-name">Role name</label>
+              <input id="setup-role2-name" type="text" class="text-input" data-setup-input="role2:name" maxlength="40" placeholder="Name this 2027 role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role2-target">2027 target</label>
+              <input id="setup-role2-target" type="text" class="text-input" data-setup-input="role2:target2027" maxlength="140" placeholder="Concrete 2027 outcome for this role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role2-daily">Daily non-negotiable move</label>
+              <input id="setup-role2-daily" type="text" class="text-input" data-setup-input="role2:dailyTemplate" maxlength="120" placeholder="One binary daily action (done or missed)" required>
+            </div>
+            <div class="setup-quarters-grid">
+              <div class="setup-field">
+                <label class="field-label" for="setup-role2-q1">Q1 milestone</label>
+                <input id="setup-role2-q1" type="text" class="text-input" data-setup-input="role2:Q1" maxlength="120" placeholder="Jan–Mar target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role2-q2">Q2 milestone</label>
+                <input id="setup-role2-q2" type="text" class="text-input" data-setup-input="role2:Q2" maxlength="120" placeholder="Apr–Jun target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role2-q3">Q3 milestone</label>
+                <input id="setup-role2-q3" type="text" class="text-input" data-setup-input="role2:Q3" maxlength="120" placeholder="Jul–Sep target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role2-q4">Q4 milestone</label>
+                <input id="setup-role2-q4" type="text" class="text-input" data-setup-input="role2:Q4" maxlength="120" placeholder="Oct–Dec target" required>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="setup-fieldset" data-setup-fieldset="role3" hidden>
+            <legend class="sr-only">Role 3 goals</legend>
+            <div class="setup-card-head">
+              <span class="setup-role-kicker">Role 3 of 3</span>
+              <span class="setup-role-status" data-setup-status="role3">Required</span>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role3-name">Role name</label>
+              <input id="setup-role3-name" type="text" class="text-input" data-setup-input="role3:name" maxlength="40" placeholder="Name this 2027 role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role3-target">2027 target</label>
+              <input id="setup-role3-target" type="text" class="text-input" data-setup-input="role3:target2027" maxlength="140" placeholder="Concrete 2027 outcome for this role" required>
+            </div>
+            <div class="setup-field">
+              <label class="field-label" for="setup-role3-daily">Daily non-negotiable move</label>
+              <input id="setup-role3-daily" type="text" class="text-input" data-setup-input="role3:dailyTemplate" maxlength="120" placeholder="One binary daily action (done or missed)" required>
+            </div>
+            <div class="setup-quarters-grid">
+              <div class="setup-field">
+                <label class="field-label" for="setup-role3-q1">Q1 milestone</label>
+                <input id="setup-role3-q1" type="text" class="text-input" data-setup-input="role3:Q1" maxlength="120" placeholder="Jan–Mar target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role3-q2">Q2 milestone</label>
+                <input id="setup-role3-q2" type="text" class="text-input" data-setup-input="role3:Q2" maxlength="120" placeholder="Apr–Jun target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role3-q3">Q3 milestone</label>
+                <input id="setup-role3-q3" type="text" class="text-input" data-setup-input="role3:Q3" maxlength="120" placeholder="Jul–Sep target" required>
+              </div>
+              <div class="setup-field">
+                <label class="field-label" for="setup-role3-q4">Q4 milestone</label>
+                <input id="setup-role3-q4" type="text" class="text-input" data-setup-input="role3:Q4" maxlength="120" placeholder="Oct–Dec target" required>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="setup-error" data-setup-error role="alert" hidden></div>
+
+          <div class="setup-actions">
+            <button type="button" class="secondary-pill-btn" data-setup-prev hidden>Back</button>
+            <button type="button" class="primary-pill-btn setup-primary-action" data-setup-next>Next: Role 2</button>
+            <button type="submit" class="primary-pill-btn setup-primary-action" data-setup-submit hidden>Launch 2027 Command Center</button>
+          </div>
+        </form>
+
+        <div class="setup-restore-bar">
+          <span class="setup-restore-copy">Moving from another device?</span>
+          <label class="secondary-pill-btn setup-restore-btn" for="setup-import-backup">
+            Restore JSON backup
+          </label>
+          <input id="setup-import-backup" type="file" accept="application/json,.json" class="sr-only" data-import-backup>
+        </div>
+      </section>
+
       <!-- TODAY TAB -->
-      <section class="tab-panel" data-panel="today" aria-label="Today's focus">
-        <article class="vision-hero" data-hero data-theme="model">
+      <section class="tab-panel" data-panel="today" aria-label="Today's focus" hidden>
+        <article class="vision-hero" data-hero data-theme="role1">
           <img class="vision-hero-img" data-hero-img alt="" hidden>
           <div class="vision-hero-scrim"></div>
           <div class="vision-hero-content">
-            <div class="vision-hero-tag" data-hero-tag>MODEL VISION · PINNED</div>
-            <div class="vision-hero-quote" data-hero-quote>Signed, booked and undeniable in 2027.</div>
+            <div class="vision-hero-tag" data-hero-tag>2027 VISION · PINNED</div>
+            <div class="vision-hero-quote" data-hero-quote>Hold your 2027 standard today.</div>
           </div>
           <button type="button" class="hero-swap-btn" data-swap-pin>Swap pic</button>
         </article>
@@ -89,10 +234,10 @@
           <div class="upload-row">
             <label class="field-label" for="vision-role-select">Role</label>
             <select id="vision-role-select" class="select-input" data-upload-role>
-              <option value="model">Model</option>
-              <option value="athlete">Athlete</option>
-              <option value="boss">Own boss</option>
-              <option value="all">Editorial</option>
+              <option value="role1">Role 1</option>
+              <option value="role2">Role 2</option>
+              <option value="role3">Role 3</option>
+              <option value="all">2027 Standard</option>
             </select>
           </div>
           <div class="upload-row">
@@ -106,12 +251,7 @@
           <div class="upload-status" data-upload-status aria-live="polite"></div>
         </form>
 
-        <div class="filter-row" role="group" aria-label="Filter vision board by role">
-          <button type="button" class="filter-pill" data-vision-filter="all" aria-pressed="true">All</button>
-          <button type="button" class="filter-pill" data-vision-filter="athlete" aria-pressed="false">Athlete</button>
-          <button type="button" class="filter-pill" data-vision-filter="model" aria-pressed="false">Model</button>
-          <button type="button" class="filter-pill" data-vision-filter="boss" aria-pressed="false">Own boss</button>
-        </div>
+        <div class="filter-row" role="group" aria-label="Filter vision board by role" data-vision-filters></div>
 
         <div class="vision-grid" data-vision-grid></div>
       </section>
@@ -172,7 +312,7 @@
       </section>
     </main>
 
-    <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
+    <nav class="bottom-nav" data-main-nav role="tablist" aria-label="Main navigation" hidden>
       <button type="button" class="nav-tab" role="tab" aria-selected="true" data-tab="today">Today</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="vision">Vision</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="roles">Roles</button>
@@ -190,8 +330,8 @@
 
       <div class="sheet-section">
         <div class="sheet-label">Phone backup (JSON)</div>
-        <p class="sheet-help">Your goals, reps and reviews stay privately on your phone. Export a backup anytime.</p>
-        <div class="sheet-btn-row">
+        <p class="sheet-help">Your goals, reps and reviews stay privately on your phone. Export or restore a backup anytime.</p>
+        <div class="sheet-btn-row" data-backup-export-controls>
           <button type="button" class="primary-pill-btn" data-share-backup>Share backup</button>
           <button type="button" class="secondary-pill-btn" data-download-backup>Download JSON</button>
         </div>

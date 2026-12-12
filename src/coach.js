@@ -5,6 +5,7 @@ import {
   computeTodayStats,
   computeWeekStats,
   getCycleInfo,
+  getRoleDisplayName,
   getYesterdayMissStatus
 } from "./state.js";
 
@@ -16,7 +17,7 @@ export function getCoachVerdict(state, dateKey) {
 
   const laggingRoles = ROLE_IDS.map((id) => ({
     id,
-    name: state.roles[id].name,
+    name: getRoleDisplayName(state, id),
     pct: week.byRole[id].pct,
     streak: computeMissStreak(state, id, dateKey)
   })).sort((a, b) => a.pct - b.pct);
@@ -73,7 +74,6 @@ export function getCoachVerdict(state, dateKey) {
     };
   }
 
-  // today.done === 2
   const lastRole = today.remainingRoles[0] || "your final role";
   return {
     bar: barMet ? "met" : "short",

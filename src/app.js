@@ -1,6 +1,8 @@
 import {
   LEVEL_UP_BAR,
   ROLE_IDS,
+  ROLE_SLOT_LABELS,
+  completeGoalSetup,
   computeBlockStats,
   computeTodayStats,
   computeWeekStats,
@@ -11,9 +13,12 @@ import {
   exportBackup,
   getBlockTitle,
   getCycleInfo,
+  getRoleDisplayName,
   getTodayKey,
   getYesterdayMissStatus,
   importBackup,
+  isRoleConfigured,
+  isSetupComplete,
   loadState,
   saveMissAudit,
   saveState,
@@ -31,16 +36,10 @@ import {
   saveVisionPhoto
 } from "./vision-db.js";
 
-const ROLE_LABELS = {
-  athlete: "Athlete",
-  model: "Model",
-  boss: "Own boss",
-  all: "Editorial"
-};
-
 let state = loadState();
 let todayKey = getTodayKey();
 let activeTab = "today";
+let setupStep = "role1";
 let visionFilter = "all";
 let uploadedVisions = [];
 let openRoleEditor = null;
@@ -73,8 +72,15 @@ function persist() {
   saveState(state);
 }
 
+function getVisionLabel(roleId) {
+  if (roleId === "all") {
+    return "2027 Standard";
+  }
+  return getRoleDisplayName(state, roleId);
+}
+
 function getPinnedVision() {
-  const all = getAllVisions(uploadedVisions);
+  const all = getAllVisions(uploadedVisions, state.roles);
   return (
     all.find((item) => item.id === state.settings.pinnedVisionId) ||
     all[0]
@@ -82,16 +88,157 @@ function getPinnedVision() {
 }
 
 function findVisionById(id) {
-  const all = getAllVisions(uploadedVisions);
+  const all = getAllVisions(uploadedVisions, state.roles);
   return all.find((item) => item.id === id) || null;
 }
 
-function renderHeader() {
-  const cycle = getCycleInfo(todayKey);
-  const pill = $("[data-cycle-pill]");
-  if (pill) {
-    pill.textContent = `Quarter ${cycle.quarter} · Week ${cycle.weekInBlock}`;
+function readSetupDraft() {
+  const draft = {};
+  for (const roleId of ROLE_IDS) {
+    const getVal = (field) => {
+      const input = $(`[data-setup-input="${roleId}:${field}"]`);
+      return input ? input.value : "";
+    };
+    draft[roleId] = {
+      name: getVal("name"),
+      target2027: getVal("target2027"),
+      dailyTemplate: getVal("dailyTemplate"),
+      quarters: {
+        Q1: getVal("Q1"),
+        Q2: getVal("Q2"),
+        Q3: getVal("Q3"),
+        Q4: getVal("Q4")
+      }
+    };
   }
+  return draft;
+}
+
+function validateSetupRoleDraft(roleId, roleDraft) {
+  const slotLabel = ROLE_SLOT_LABELS[roleId];
+  const name = String(roleDraft?.name || "").trim();
+  if (!name) {
+    return {
+      ok: false,
+      roleId,
+      field: "name",
+      error: `Enter a role name for ${slotLabel}.`
+    };
+  }
+  if (!String(roleDraft?.target2027 || "").trim()) {
+    return {
+      ok: false,
+      roleId,
+      field: "target2027",
+      error: `Enter a 2027 target for ${name}.`
+    };
+  }
+  if (!String(roleDraft?.dailyTemplate || "").trim()) {
+    return {
+      ok: false,
+      roleId,
+      field: "dailyTemplate",
+      error: `Enter a daily non-negotiable move for ${name}.`
+    };
+  }
+  for (const q of ["Q1", "Q2", "Q3", "Q4"]) {
+    if (!String(roleDraft?.quarters?.[q] || "").trim()) {
+      return {
+        ok: false,
+        roleId,
+        field: q,
+        error: `Enter ${name}'s ${q} milestone.`
+      };
+    }
+  }
+  return { ok: true };
+}
+
+function showSetupError(message, roleId = null, field = null) {
+  if (roleId && ROLE_IDS.includes(roleId)) {
+    setupStep = roleId;
+    renderSetup();
+  }
+  const errEl = $("[data-setup-error]");
+  if (errEl) {
+    errEl.textContent = message;
+    errEl.hidden = false;
+  }
+  if (roleId && field) {
+    const input = $(`[data-setup-input="${roleId}:${field}"]`);
+    if (input && typeof input.focus === "function") {
+      input.focus();
+    }
+  }
+}
+
+function clearSetupError() {
+  const errEl = $("[data-setup-error]");
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.hidden = true;
+  }
+}
+
+function renderSetup() {
+  const draft = readSetupDraft();
+  const stepIdx = ROLE_IDS.indexOf(setupStep);
+
+  ROLE_IDS.forEach((roleId, idx) => {
+    const roleDraft = draft[roleId];
+    const complete = isRoleConfigured(roleDraft);
+    const displayLabel = roleDraft.name.trim() || ROLE_SLOT_LABELS[roleId];
+
+    const stepBtn = $(`[data-setup-step="${roleId}"]`);
+    if (stepBtn) {
+      stepBtn.setAttribute("aria-pressed", roleId === setupStep ? "true" : "false");
+      stepBtn.setAttribute("data-complete", complete ? "true" : "false");
+      stepBtn.textContent = `${idx + 1} · ${displayLabel}`;
+    }
+
+    const statusEl = $(`[data-setup-status="${roleId}"]`);
+    if (statusEl) {
+      statusEl.textContent = complete ? "Ready" : "Required";
+      statusEl.setAttribute("data-tone", complete ? "ok" : "pending");
+    }
+
+    const fieldset = $(`[data-setup-fieldset="${roleId}"]`);
+    if (fieldset) {
+      fieldset.hidden = roleId !== setupStep;
+    }
+  });
+
+  const prevBtn = $("[data-setup-prev]");
+  const nextBtn = $("[data-setup-next]");
+  const submitBtn = $("[data-setup-submit]");
+
+  if (prevBtn) {
+    prevBtn.hidden = stepIdx <= 0;
+  }
+  if (nextBtn) {
+    if (stepIdx < ROLE_IDS.length - 1) {
+      const nextRoleId = ROLE_IDS[stepIdx + 1];
+      const nextLabel = draft[nextRoleId].name.trim() || ROLE_SLOT_LABELS[nextRoleId];
+      nextBtn.textContent = `Next: ${nextLabel}`;
+      nextBtn.hidden = false;
+    } else {
+      nextBtn.hidden = true;
+    }
+  }
+  if (submitBtn) {
+    submitBtn.hidden = stepIdx !== ROLE_IDS.length - 1;
+  }
+}
+
+function renderHeader() {
+  const pill = $("[data-cycle-pill]");
+  if (!pill) return;
+  if (!isSetupComplete(state)) {
+    pill.textContent = "First-launch setup";
+    return;
+  }
+  const cycle = getCycleInfo(todayKey);
+  pill.textContent = `Quarter ${cycle.quarter} · Week ${cycle.weekInBlock}`;
 }
 
 function renderHero() {
@@ -102,7 +249,7 @@ function renderHero() {
   const quote = $("[data-hero-quote]");
   if (!hero || !pinned) return;
 
-  hero.setAttribute("data-theme", pinned.theme || pinned.roleId || "model");
+  hero.setAttribute("data-theme", pinned.theme || pinned.roleId || "role1");
   if (img) {
     if (pinned.dataUrl) {
       img.src = pinned.dataUrl;
@@ -114,7 +261,7 @@ function renderHero() {
     }
   }
   if (tag) {
-    const label = (pinned.roleLabel || ROLE_LABELS[pinned.roleId] || "Vision").toUpperCase();
+    const label = (pinned.roleLabel || getVisionLabel(pinned.roleId)).toUpperCase();
     tag.textContent = `${label} VISION · PINNED`;
   }
   if (quote) {
@@ -180,13 +327,14 @@ function renderToday() {
   list.innerHTML = day.moves
     .map((move, idx) => {
       const role = state.roles[move.roleId];
+      const roleName = getRoleDisplayName(state, move.roleId);
       const blockTitle = getBlockTitle(move.roleId, role.blockLevel);
       const roleSelector = isFlexible
         ? `<select class="flex-role-select" data-flex-role="${idx}" aria-label="Choose role for move ${idx + 1}">
             ${ROLE_IDS.map(
               (rId) =>
                 `<option value="${rId}" ${rId === move.roleId ? "selected" : ""}>${escapeHtml(
-                  state.roles[rId].name
+                  getRoleDisplayName(state, rId)
                 )}</option>`
             ).join("")}
           </select>`
@@ -195,7 +343,7 @@ function renderToday() {
         <article class="move-card" data-done="${move.done ? "true" : "false"}">
           <div class="move-info">
             <div class="move-meta">
-              <span class="role-pill">${escapeHtml(role.name)}</span>
+              <span class="role-pill">${escapeHtml(roleName)}</span>
               <span class="block-tag">Block ${role.blockLevel} · ${escapeHtml(blockTitle)}</span>
             </div>
             <div class="move-title">${escapeHtml(move.title)}</div>
@@ -213,16 +361,54 @@ function renderToday() {
 }
 
 function renderVision() {
+  const roleSelect = $("[data-upload-role]");
+  if (roleSelect) {
+    const previous = roleSelect.value;
+    const options = [
+      ...ROLE_IDS.map((roleId) => ({
+        value: roleId,
+        label: getRoleDisplayName(state, roleId)
+      })),
+      { value: "all", label: "2027 Standard" }
+    ];
+    roleSelect.innerHTML = options
+      .map(
+        (opt) =>
+          `<option value="${opt.value}">${escapeHtml(opt.label)}</option>`
+      )
+      .join("");
+    if (options.some((opt) => opt.value === previous)) {
+      roleSelect.value = previous;
+    }
+  }
+
+  if (visionFilter !== "all" && !ROLE_IDS.includes(visionFilter)) {
+    visionFilter = "all";
+  }
+
+  const filterRow = $("[data-vision-filters]");
+  if (filterRow) {
+    const filters = [
+      { id: "all", label: "All" },
+      ...ROLE_IDS.map((roleId) => ({
+        id: roleId,
+        label: getRoleDisplayName(state, roleId)
+      }))
+    ];
+    filterRow.innerHTML = filters
+      .map(
+        (f) =>
+          `<button type="button" class="filter-pill" data-vision-filter="${f.id}" aria-pressed="${
+            f.id === visionFilter ? "true" : "false"
+          }">${escapeHtml(f.label)}</button>`
+      )
+      .join("");
+  }
+
   const grid = $("[data-vision-grid]");
   if (!grid) return;
 
-  const filterButtons = document.querySelectorAll("[data-vision-filter]");
-  filterButtons.forEach((btn) => {
-    const val = btn.getAttribute("data-vision-filter");
-    btn.setAttribute("aria-pressed", val === visionFilter ? "true" : "false");
-  });
-
-  const all = getAllVisions(uploadedVisions);
+  const all = getAllVisions(uploadedVisions, state.roles);
   const filtered =
     visionFilter === "all"
       ? all
@@ -231,7 +417,7 @@ function renderVision() {
   grid.innerHTML = filtered
     .map((item) => {
       const pinned = item.id === state.settings.pinnedVisionId;
-      const roleLabel = item.roleLabel || ROLE_LABELS[item.roleId] || "Vision";
+      const roleLabel = item.roleLabel || getVisionLabel(item.roleId);
       const imgHtml = item.dataUrl
         ? `<img class="vision-art-img" src="${item.dataUrl}" alt="${escapeHtml(item.caption || roleLabel)}">`
         : "";
@@ -240,7 +426,7 @@ function renderVision() {
         : `<button type="button" class="vision-delete-btn" data-delete-vision="${escapeHtml(item.id)}">Remove photo</button>`;
       return `
         <article class="vision-card" data-pinned="${pinned ? "true" : "false"}">
-          <div class="vision-art" data-theme="${escapeHtml(item.theme || item.roleId || "model")}">
+          <div class="vision-art" data-theme="${escapeHtml(item.theme || item.roleId || "role1")}">
             ${imgHtml}
             <div class="vision-art-scrim"></div>
             <span class="vision-badge">${escapeHtml(roleLabel)}</span>
@@ -262,34 +448,43 @@ function renderRoles() {
   const stack = $("[data-roles-stack]");
   if (!stack) return;
   const weekStats = computeWeekStats(state, todayKey);
+  const cycle = getCycleInfo(todayKey);
+  const activeQuarterKey = `Q${cycle.quarter}`;
 
   stack.innerHTML = ROLE_IDS.map((roleId) => {
     const role = state.roles[roleId];
+    const roleName = getRoleDisplayName(state, roleId);
     const roleWeek = weekStats.byRole[roleId];
     const block = computeBlockStats(state, roleId, todayKey);
     const coverVision = findVisionById(role.coverVisionId);
     const coverImg =
       coverVision && coverVision.dataUrl
-        ? `<img class="role-cover-img" src="${coverVision.dataUrl}" alt="${escapeHtml(role.name)} cover">`
+        ? `<img class="role-cover-img" src="${coverVision.dataUrl}" alt="${escapeHtml(roleName)} cover">`
         : "";
     const tone = roleWeek.metBar ? "ok" : "warn";
     const statusLabel = roleWeek.metBar ? "On pace" : "Needs reps";
     const isEditing = openRoleEditor === roleId;
+    const currentMilestone = role.quarters[activeQuarterKey] || "";
 
     return `
       <article class="role-card">
         <div class="role-cover" data-role="${roleId}">
           ${coverImg}
           <div class="role-cover-scrim"></div>
-          <span class="role-cover-title">${escapeHtml(role.name)}</span>
+          <span class="role-cover-title">${escapeHtml(roleName)}</span>
           <span class="role-pct-pill" data-tone="${tone}">${roleWeek.pct}% · ${statusLabel}</span>
         </div>
         <div class="role-body">
           <div class="role-target">2027: ${escapeHtml(role.target2027)}</div>
+          ${
+            currentMilestone
+              ? `<div class="role-quarter-line">${activeQuarterKey} milestone: ${escapeHtml(currentMilestone)}</div>`
+              : ""
+          }
           <div class="role-block-line">
             Block ${block.level} of 13 · ${escapeHtml(block.title)} · ${block.done} of ${block.elapsedDays} days (${block.pct}% vs ${LEVEL_UP_BAR}% bar)
           </div>
-          <div class="progress-track" aria-label="${escapeHtml(role.name)} block score ${block.pct}%">
+          <div class="progress-track" aria-label="${escapeHtml(roleName)} block score ${block.pct}%">
             <div class="progress-fill" data-tone="${block.meetsBar ? "ok" : "warn"}" style="width: ${Math.min(100, block.pct)}%"></div>
           </div>
           <div class="role-btn-row">
@@ -306,19 +501,21 @@ function renderRoles() {
           </div>
 
           <form class="role-editor" data-role-form="${roleId}" ${isEditing ? "" : "hidden"}>
+            <label class="field-label">Role name</label>
+            <input type="text" name="name" class="text-input" value="${escapeHtml(role.name)}" maxlength="40" required>
             <label class="field-label">2027 target</label>
-            <input type="text" name="target2027" class="text-input" value="${escapeHtml(role.target2027)}" required>
+            <input type="text" name="target2027" class="text-input" value="${escapeHtml(role.target2027)}" maxlength="140" required>
             <label class="field-label">Daily non-negotiable move</label>
-            <input type="text" name="dailyTemplate" class="text-input" value="${escapeHtml(role.dailyTemplate)}" required>
+            <input type="text" name="dailyTemplate" class="text-input" value="${escapeHtml(role.dailyTemplate)}" maxlength="120" required>
             <label class="field-label">Quarter 1 milestone</label>
-            <input type="text" name="Q1" class="text-input" value="${escapeHtml(role.quarters.Q1)}">
+            <input type="text" name="Q1" class="text-input" value="${escapeHtml(role.quarters.Q1)}" maxlength="120" required>
             <label class="field-label">Quarter 2 milestone</label>
-            <input type="text" name="Q2" class="text-input" value="${escapeHtml(role.quarters.Q2)}">
+            <input type="text" name="Q2" class="text-input" value="${escapeHtml(role.quarters.Q2)}" maxlength="120" required>
             <label class="field-label">Quarter 3 milestone</label>
-            <input type="text" name="Q3" class="text-input" value="${escapeHtml(role.quarters.Q3)}">
+            <input type="text" name="Q3" class="text-input" value="${escapeHtml(role.quarters.Q3)}" maxlength="120" required>
             <label class="field-label">Quarter 4 milestone</label>
-            <input type="text" name="Q4" class="text-input" value="${escapeHtml(role.quarters.Q4)}">
-            <button type="submit" class="primary-pill-btn">Save ${escapeHtml(role.name)} plan</button>
+            <input type="text" name="Q4" class="text-input" value="${escapeHtml(role.quarters.Q4)}" maxlength="120" required>
+            <button type="submit" class="primary-pill-btn">Save ${escapeHtml(roleName)} plan</button>
           </form>
         </div>
       </article>
@@ -392,31 +589,46 @@ function renderReview() {
 }
 
 function renderTabs() {
+  const ready = isSetupComplete(state);
+  const setupPanel = $("[data-setup-panel]");
+  const nav = $("[data-main-nav]");
+  if (setupPanel) {
+    setupPanel.hidden = ready;
+  }
+  if (nav) {
+    nav.hidden = !ready;
+  }
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     const tabName = btn.getAttribute("data-tab");
-    btn.setAttribute("aria-selected", tabName === activeTab ? "true" : "false");
+    btn.setAttribute("aria-selected", ready && tabName === activeTab ? "true" : "false");
   });
   document.querySelectorAll("[data-panel]").forEach((panel) => {
     const panelName = panel.getAttribute("data-panel");
-    panel.hidden = panelName !== activeTab;
+    panel.hidden = !ready || panelName !== activeTab;
   });
 }
 
 function renderSettingsValues() {
   const dailySelect = $("[data-setting-daily-moves]");
   const gateSelect = $("[data-setting-miss-gate]");
+  const exportControls = $("[data-backup-export-controls]");
   if (dailySelect) dailySelect.value = state.settings.dailyMovesMode;
   if (gateSelect) gateSelect.value = state.settings.missGateMode;
+  if (exportControls) exportControls.hidden = !isSetupComplete(state);
 }
 
 function renderAll() {
   renderHeader();
   renderTabs();
+  renderSettingsValues();
+  if (!isSetupComplete(state)) {
+    renderSetup();
+    return;
+  }
   renderToday();
   renderVision();
   renderRoles();
   renderReview();
-  renderSettingsValues();
 }
 
 async function handleVisionUpload(file, roleId, captionText) {
@@ -426,12 +638,13 @@ async function handleVisionUpload(file, roleId, captionText) {
   try {
     const resized = await resizeImageFileToDataUrl(file, 1280);
     const id = `photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const label = getVisionLabel(roleId);
     const record = {
       id,
       roleId,
-      roleLabel: ROLE_LABELS[roleId] || "Vision",
-      theme: roleId === "all" ? "runway" : roleId,
-      caption: (captionText || "").trim() || `${ROLE_LABELS[roleId] || "2027"} standard.`,
+      roleLabel: label,
+      theme: roleId,
+      caption: (captionText || "").trim() || `${label} standard.`,
       dataUrl: resized.dataUrl,
       width: resized.width,
       height: resized.height,
@@ -457,10 +670,11 @@ async function handleRoleCoverUpload(file, roleId) {
   try {
     const resized = await resizeImageFileToDataUrl(file, 1280);
     const id = `cover-${roleId}-${Date.now()}`;
+    const roleName = getRoleDisplayName(state, roleId);
     const record = {
       id,
       roleId,
-      roleLabel: ROLE_LABELS[roleId],
+      roleLabel: roleName,
       theme: roleId,
       caption: state.roles[roleId].target2027,
       dataUrl: resized.dataUrl,
@@ -474,7 +688,7 @@ async function handleRoleCoverUpload(file, roleId) {
     updateRole(state, roleId, { coverVisionId: id });
     persist();
     renderAll();
-    showToast(`${state.roles[roleId].name} cover updated`);
+    showToast(`${roleName} cover updated`);
   } catch (_) {
     showToast("Could not read that photo");
   }
@@ -493,6 +707,7 @@ function downloadJsonFile(filename, jsonString) {
 }
 
 async function shareBackupJson() {
+  if (!isSetupComplete(state)) return;
   const statusEl = $("[data-backup-status]");
   const payload = JSON.stringify(exportBackup(state), null, 2);
   const filename = `command-center-2027-backup-${todayKey}.json`;
@@ -526,19 +741,68 @@ async function shareBackupJson() {
 }
 
 function bindEvents() {
+  document.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.matches("[data-setup-input]")) {
+      clearSetupError();
+      renderSetup();
+    }
+  });
+
   document.addEventListener("click", async (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
 
+    const setupStepBtn = target.closest("[data-setup-step]");
+    if (setupStepBtn) {
+      const roleId = setupStepBtn.getAttribute("data-setup-step");
+      if (roleId && ROLE_IDS.includes(roleId)) {
+        setupStep = roleId;
+        clearSetupError();
+        renderSetup();
+      }
+      return;
+    }
+
+    if (target.closest("[data-setup-prev]")) {
+      const idx = ROLE_IDS.indexOf(setupStep);
+      if (idx > 0) {
+        setupStep = ROLE_IDS[idx - 1];
+        clearSetupError();
+        renderSetup();
+      }
+      return;
+    }
+
+    if (target.closest("[data-setup-next]")) {
+      const draft = readSetupDraft();
+      const check = validateSetupRoleDraft(setupStep, draft[setupStep]);
+      if (!check.ok) {
+        showSetupError(check.error, check.roleId, check.field);
+        return;
+      }
+      const idx = ROLE_IDS.indexOf(setupStep);
+      if (idx < ROLE_IDS.length - 1) {
+        setupStep = ROLE_IDS[idx + 1];
+        clearSetupError();
+        renderSetup();
+        const nextNameInput = $(`[data-setup-input="${setupStep}:name"]`);
+        if (nextNameInput && !nextNameInput.value) {
+          nextNameInput.focus();
+        }
+      }
+      return;
+    }
+
     const tabBtn = target.closest("[data-tab]");
-    if (tabBtn) {
+    if (tabBtn && isSetupComplete(state)) {
       activeTab = tabBtn.getAttribute("data-tab") || "today";
       renderTabs();
       return;
     }
 
     const toggleBtn = target.closest("[data-toggle-move]");
-    if (toggleBtn) {
+    if (toggleBtn && isSetupComplete(state)) {
       const idx = Number(toggleBtn.getAttribute("data-toggle-move"));
       toggleDailyMove(state, todayKey, idx);
       persist();
@@ -546,8 +810,8 @@ function bindEvents() {
       return;
     }
 
-    if (target.closest("[data-swap-pin]")) {
-      const all = getAllVisions(uploadedVisions);
+    if (target.closest("[data-swap-pin]") && isSetupComplete(state)) {
+      const all = getAllVisions(uploadedVisions, state.roles);
       const currentIdx = all.findIndex((item) => item.id === state.settings.pinnedVisionId);
       const next = all[(currentIdx + 1) % all.length];
       if (next) {
@@ -559,7 +823,7 @@ function bindEvents() {
       return;
     }
 
-    if (target.closest("[data-jump-review]")) {
+    if (target.closest("[data-jump-review]") && isSetupComplete(state)) {
       activeTab = "review";
       renderTabs();
       return;
@@ -592,7 +856,7 @@ function bindEvents() {
         await deleteVisionPhoto(id);
         uploadedVisions = await listVisionPhotos();
         if (state.settings.pinnedVisionId === id) {
-          state.settings.pinnedVisionId = getAllVisions(uploadedVisions)[0].id;
+          state.settings.pinnedVisionId = getAllVisions(uploadedVisions, state.roles)[0].id;
           persist();
         }
         renderAll();
@@ -616,10 +880,11 @@ function bindEvents() {
         const result = evaluateBlockAdvancement(state, roleId, todayKey);
         persist();
         renderAll();
+        const roleName = getRoleDisplayName(state, roleId);
         if (result.outcome === "unlocked") {
-          showToast(`${state.roles[roleId].name} unlocked Block ${result.toLevel} (${result.pct}%)`);
+          showToast(`${roleName} unlocked Block ${result.toLevel} (${result.pct}%)`);
         } else {
-          showToast(`${state.roles[roleId].name} scored ${result.pct}% — repeating Block ${result.fromLevel}`);
+          showToast(`${roleName} scored ${result.pct}% — repeating Block ${result.fromLevel}`);
         }
       }
       return;
@@ -642,7 +907,7 @@ function bindEvents() {
       return;
     }
 
-    if (target.closest("[data-download-backup]")) {
+    if (target.closest("[data-download-backup]") && isSetupComplete(state)) {
       const payload = JSON.stringify(exportBackup(state), null, 2);
       const filename = `command-center-2027-backup-${todayKey}.json`;
       downloadJsonFile(filename, payload);
@@ -663,7 +928,7 @@ function bindEvents() {
       const captionInput = $("[data-upload-caption]");
       await handleVisionUpload(
         file,
-        roleSelect ? roleSelect.value : "model",
+        roleSelect ? roleSelect.value : "role1",
         captionInput ? captionInput.value : ""
       );
       input.value = "";
@@ -690,16 +955,20 @@ function bindEvents() {
 
     if (target.matches("[data-setting-daily-moves]")) {
       state.settings.dailyMovesMode = target.value;
-      persist();
-      renderToday();
+      if (isSetupComplete(state)) {
+        persist();
+        renderToday();
+      }
       showToast("Daily move rule updated");
       return;
     }
 
     if (target.matches("[data-setting-miss-gate]")) {
       state.settings.missGateMode = target.value;
-      persist();
-      renderToday();
+      if (isSetupComplete(state)) {
+        persist();
+        renderToday();
+      }
       showToast("Morning miss rule updated");
       return;
     }
@@ -713,15 +982,27 @@ function bindEvents() {
         const result = importBackup(text);
         if (!result.ok) {
           if (statusEl) statusEl.textContent = result.error;
+          if (!isSetupComplete(state)) {
+            showSetupError(result.error);
+          }
+          showToast(result.error);
         } else {
           state = result.state;
+          activeTab = "today";
+          clearSetupError();
           persist();
+          const sheet = $("[data-settings-sheet]");
+          if (sheet) sheet.hidden = true;
           renderAll();
           if (statusEl) statusEl.textContent = "Backup restored cleanly.";
           showToast("Backup restored");
         }
       } catch (_) {
-        if (statusEl) statusEl.textContent = "Could not read backup file.";
+        const msg = "Could not read backup file.";
+        if (statusEl) statusEl.textContent = msg;
+        if (!isSetupComplete(state)) {
+          showSetupError(msg);
+        }
       }
       target.value = "";
     }
@@ -731,13 +1012,51 @@ function bindEvents() {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
 
+    if (form.matches("[data-setup-form]")) {
+      event.preventDefault();
+      const draft = readSetupDraft();
+      const stepIdx = ROLE_IDS.indexOf(setupStep);
+      const allReady = ROLE_IDS.every((roleId) => isRoleConfigured(draft[roleId]));
+
+      if (stepIdx < ROLE_IDS.length - 1 && !allReady) {
+        const check = validateSetupRoleDraft(setupStep, draft[setupStep]);
+        if (!check.ok) {
+          showSetupError(check.error, check.roleId, check.field);
+          return;
+        }
+        setupStep = ROLE_IDS[stepIdx + 1];
+        clearSetupError();
+        renderSetup();
+        const nextNameInput = $(`[data-setup-input="${setupStep}:name"]`);
+        if (nextNameInput && !nextNameInput.value) {
+          nextNameInput.focus();
+        }
+        return;
+      }
+
+      const result = completeGoalSetup(state, draft, todayKey);
+      if (!result.ok) {
+        showSetupError(result.error, result.roleId, result.field);
+        return;
+      }
+      clearSetupError();
+      activeTab = "today";
+      persist();
+      renderAll();
+      window.scrollTo(0, 0);
+      showToast("2027 Command Center ready");
+      return;
+    }
+
     if (form.matches("[data-role-form]")) {
       event.preventDefault();
       const roleId = form.getAttribute("data-role-form");
       const data = new FormData(form);
       updateRole(state, roleId, {
+        name: data.get("name"),
         target2027: data.get("target2027"),
         dailyTemplate: data.get("dailyTemplate"),
+        dateKey: todayKey,
         quarters: {
           Q1: data.get("Q1"),
           Q2: data.get("Q2"),
@@ -748,7 +1067,7 @@ function bindEvents() {
       openRoleEditor = null;
       persist();
       renderAll();
-      showToast(`${state.roles[roleId].name} updated`);
+      showToast(`${getRoleDisplayName(state, roleId)} updated`);
       return;
     }
 
@@ -797,12 +1116,19 @@ function registerServiceWorker() {
 }
 
 async function init() {
-  uploadedVisions = await listVisionPhotos();
-  ensureDayRecord(state, todayKey);
-  persist();
+  if (isSetupComplete(state)) {
+    ensureDayRecord(state, todayKey);
+    persist();
+  }
   bindEvents();
   renderAll();
   registerServiceWorker();
+  uploadedVisions = await listVisionPhotos();
+  if (isSetupComplete(state)) {
+    renderHero();
+    renderVision();
+    renderRoles();
+  }
 }
 
 init();

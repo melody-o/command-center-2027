@@ -1,46 +1,80 @@
+import { ROLE_IDS, ROLE_SLOT_LABELS, normalizeRoleId } from "./state.js";
+
 const DB_NAME = "cc27_vision_db";
 const DB_VERSION = 1;
 const STORE_NAME = "photos";
 const MAX_DIMENSION = 1280;
 
-export const STARTER_VISIONS = [
-  {
-    id: "starter-model",
-    roleId: "model",
-    roleLabel: "Model",
-    theme: "model",
-    caption: "Signed, booked and undeniable in 2027.",
-    isStarter: true,
-    createdAt: "2027-01-01T00:00:00.000Z"
-  },
-  {
-    id: "starter-athlete",
-    roleId: "athlete",
-    roleLabel: "Athlete",
-    theme: "athlete",
-    caption: "Championship jiu-jitsu built in daily mat reps.",
-    isStarter: true,
-    createdAt: "2027-01-01T00:00:01.000Z"
-  },
-  {
-    id: "starter-boss",
-    roleId: "boss",
-    roleLabel: "Own boss",
-    theme: "boss",
-    caption: "Paid on my own name and creative standard.",
-    isStarter: true,
-    createdAt: "2027-01-01T00:00:02.000Z"
-  },
-  {
-    id: "starter-editorial",
+const LEGACY_THEME_MAP = {
+  athlete: "role1",
+  model: "role2",
+  boss: "role3",
+  runway: "all"
+};
+
+export function buildStarterVisions(roles = null) {
+  const roleCards = ROLE_IDS.map((roleId, idx) => {
+    const role = roles && roles[roleId] ? roles[roleId] : null;
+    const roleLabel =
+      (role && typeof role.name === "string" && role.name.trim()) ||
+      ROLE_SLOT_LABELS[roleId];
+    const caption =
+      (role && typeof role.target2027 === "string" && role.target2027.trim()) ||
+      `Define your 2027 target for ${roleLabel}.`;
+    return {
+      id: `starter-${roleId}`,
+      roleId,
+      roleLabel,
+      theme: roleId,
+      caption,
+      isStarter: true,
+      createdAt: `2027-01-01T00:00:0${idx}.000Z`
+    };
+  });
+
+  roleCards.push({
+    id: "starter-all",
     roleId: "all",
-    roleLabel: "Editorial",
-    theme: "runway",
-    caption: "Camera-ready discipline every single week.",
+    roleLabel: "2027 Standard",
+    theme: "all",
+    caption: "Unbroken daily execution across every 2027 role.",
     isStarter: true,
     createdAt: "2027-01-01T00:00:03.000Z"
+  });
+
+  return roleCards;
+}
+
+function normalizeUploadedPhoto(record, roles = null) {
+  if (!record || typeof record !== "object") {
+    return record;
   }
-];
+  const canonicalRole =
+    record.roleId === "all"
+      ? "all"
+      : normalizeRoleId(record.roleId) || record.roleId;
+  const liveRoleName =
+    canonicalRole !== "all" &&
+    roles &&
+    roles[canonicalRole] &&
+    typeof roles[canonicalRole].name === "string" &&
+    roles[canonicalRole].name.trim()
+      ? roles[canonicalRole].name.trim()
+      : null;
+  const roleLabel =
+    liveRoleName ||
+    (canonicalRole === "all"
+      ? "2027 Standard"
+      : record.roleLabel || ROLE_SLOT_LABELS[canonicalRole] || "Vision");
+  const rawTheme = record.theme || canonicalRole;
+  const theme = LEGACY_THEME_MAP[rawTheme] || rawTheme || "role1";
+  return {
+    ...record,
+    roleId: canonicalRole,
+    roleLabel,
+    theme
+  };
+}
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -130,6 +164,9 @@ export function resizeImageFileToDataUrl(file, maxDim = MAX_DIMENSION) {
   });
 }
 
-export function getAllVisions(uploadedPhotos) {
-  return [...uploadedPhotos, ...STARTER_VISIONS];
+export function getAllVisions(uploadedPhotos = [], roles = null) {
+  const normalizedUploads = uploadedPhotos.map((item) =>
+    normalizeUploadedPhoto(item, roles)
+  );
+  return [...normalizedUploads, ...buildStarterVisions(roles)];
 }
