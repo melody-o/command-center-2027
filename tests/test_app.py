@@ -25,12 +25,14 @@ def _strip_es_module_syntax(source: str) -> str:
 
 
 def run_js(snippet: str):
-    """Evaluate snippet with src/state.js and src/coach.js loaded in JavaScriptCore."""
+    """Evaluate snippet with state, coach, and vision modules loaded in JavaScriptCore."""
     state_src = _strip_es_module_syntax((APP_DIR / "src" / "state.js").read_text("utf-8"))
     coach_src = _strip_es_module_syntax((APP_DIR / "src" / "coach.js").read_text("utf-8"))
+    vision_src = _strip_es_module_syntax((APP_DIR / "src" / "vision-db.js").read_text("utf-8"))
     script = f"""
 {state_src}
 {coach_src}
+{vision_src}
 const __result = (() => {{
 {snippet}
 }})();
@@ -234,6 +236,115 @@ class CommandCenterStateTests(unittest.TestCase):
         self.assertFalse(res["invalidOk"])
         self.assertFalse(res["missingRolesOk"])
 
+    def test_athlete_defaults_and_cached_v1_migration_use_jiu_jitsu_training(self):
+        # Intent: User request replacing track-running and threshold-interval Athlete defaults
+        # with jiu-jitsu training, and migrating untouched v1 running defaults in localStorage.
+        res = run_js("""
+            const fresh = createDefaultState("2027-01-18");
+            ensureDayRecord(fresh, "2027-01-18");
+            const freshBlocks = Array.from({ length: 13 }, (_, idx) => getBlockTitle("athlete", idx + 1));
+            const athleteVision = getAllVisions([]).find((item) => item.id === "starter-athlete");
+
+            const cachedV1 = createDefaultState("2026-12-11");
+            cachedV1.roles.athlete.target2027 = "Podium race standard and sculpted conditioning.";
+            cachedV1.roles.athlete.dailyTemplate = "45-min threshold intervals and mobility";
+            cachedV1.roles.athlete.quarters = {
+                Q1: "Build threshold base and unbroken training rhythm.",
+                Q2: "Hit spring race qualifying pace and peak power.",
+                Q3: "Hold podium conditioning through summer races.",
+                Q4: "Finish 2027 faster and stronger than every prior block."
+            };
+            cachedV1.days["2026-12-11"] = {
+                dateKey: "2026-12-11",
+                moves: [
+                    {
+                        roleId: "athlete",
+                        title: "45-min threshold intervals and mobility",
+                        done: true,
+                        completedAt: "2026-12-11T18:00:00.000Z"
+                    },
+                    {
+                        roleId: "model",
+                        title: cachedV1.roles.model.dailyTemplate,
+                        done: false,
+                        completedAt: null
+                    },
+                    {
+                        roleId: "boss",
+                        title: cachedV1.roles.boss.dailyTemplate,
+                        done: false,
+                        completedAt: null
+                    }
+                ]
+            };
+            const store = {
+                data: { [STORAGE_KEY]: JSON.stringify(cachedV1) },
+                getItem(k) { return this.data[k] || null; },
+                setItem(k, v) { this.data[k] = v; }
+            };
+            const migrated = loadState(store);
+
+            const customized = createDefaultState("2026-12-11");
+            customized.roles.athlete.target2027 = "IBJJF Pans gold medal.";
+            customized.roles.athlete.dailyTemplate = "60-min no-gi positional sparring";
+            customized.days["2026-12-11"] = {
+                dateKey: "2026-12-11",
+                moves: [
+                    { roleId: "athlete", title: "60-min no-gi positional sparring", done: false, completedAt: null },
+                    { roleId: "model", title: customized.roles.model.dailyTemplate, done: false, completedAt: null },
+                    { roleId: "boss", title: customized.roles.boss.dailyTemplate, done: false, completedAt: null }
+                ]
+            };
+            const preserved = importBackup(JSON.stringify(customized)).state;
+
+            return {
+                freshAthlete: fresh.roles.athlete,
+                freshMoveTitle: fresh.days["2027-01-18"].moves[0].title,
+                freshBlocks,
+                athleteVisionCaption: athleteVision ? athleteVision.caption : null,
+                migratedAthlete: migrated.roles.athlete,
+                migratedMove: migrated.days["2026-12-11"].moves[0],
+                preservedTarget: preserved.roles.athlete.target2027,
+                preservedTemplate: preserved.roles.athlete.dailyTemplate,
+                preservedMoveTitle: preserved.days["2026-12-11"].moves[0].title
+            };
+        """)
+        expected_template = "45-min jiu-jitsu drilling, live rounds, and mobility"
+        expected_target = "Tournament podium standard and sharp mat conditioning."
+        self.assertEqual(res["freshAthlete"]["dailyTemplate"], expected_template)
+        self.assertEqual(res["freshAthlete"]["target2027"], expected_target)
+        self.assertEqual(res["freshMoveTitle"], expected_template)
+        self.assertEqual(res["freshBlocks"][0], "Mat base & drilling")
+        self.assertEqual(res["freshBlocks"][1], "Guard retention")
+        self.assertEqual(res["freshBlocks"][11], "Competition peak")
+        self.assertEqual(res["athleteVisionCaption"], "Championship jiu-jitsu built in daily mat reps.")
+        for text in [
+            res["freshAthlete"]["dailyTemplate"],
+            res["freshAthlete"]["target2027"],
+            *res["freshAthlete"]["quarters"].values(),
+            *res["freshBlocks"],
+            res["athleteVisionCaption"],
+        ]:
+            self.assertNotIn("threshold", text.lower())
+
+        self.assertEqual(res["migratedAthlete"]["dailyTemplate"], expected_template)
+        self.assertEqual(res["migratedAthlete"]["target2027"], expected_target)
+        self.assertEqual(
+            res["migratedAthlete"]["quarters"]["Q1"],
+            "Build jiu-jitsu mat base, drilling volume, and unbroken training rhythm.",
+        )
+        self.assertEqual(
+            res["migratedAthlete"]["quarters"]["Q4"],
+            "Finish 2027 sharper and stronger on the mat than every prior block.",
+        )
+        self.assertEqual(res["migratedMove"]["title"], expected_template)
+        self.assertTrue(res["migratedMove"]["done"])
+        self.assertEqual(res["migratedMove"]["completedAt"], "2026-12-11T18:00:00.000Z")
+
+        self.assertEqual(res["preservedTarget"], "IBJJF Pans gold medal.")
+        self.assertEqual(res["preservedTemplate"], "60-min no-gi positional sparring")
+        self.assertEqual(res["preservedMoveTitle"], "60-min no-gi positional sparring")
+
 
 class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
     """Tests for PWA manifest, Service Worker precache completeness, and scope guardrails."""
@@ -307,6 +418,97 @@ class CommandCenterPwaAndGuardrailTests(unittest.TestCase):
         for text in res["templates"] + res["coachMessages"]:
             for forbidden in ("drink water", "brush your teeth", "depression", "mood check-in"):
                 self.assertNotIn(forbidden, text)
+
+    def test_service_worker_install_bypasses_http_cache_and_prunes_old_shell(self):
+        # Intent: Bug fix ensuring cc27-shell-v2 precache bypasses stale HTTP disk cache
+        # (GitHub Pages max-age=600) and deletes cc27-shell-v1 before claiming clients.
+        sw_src = (APP_DIR / "sw.js").read_text("utf-8")
+        script = f"""
+        const listeners = {{}};
+        let skipWaitingCalled = false;
+        let claimCalled = false;
+        let skipWaitingAfterAddAll = false;
+        let addAllCompleted = false;
+        let addedRequests = [];
+        let openedCache = null;
+        let deletedCaches = [];
+
+        function Request(url, init) {{
+            this.url = url;
+            this.cache = (init && init.cache) || "default";
+        }}
+        const caches = {{
+            open(name) {{
+                openedCache = name;
+                return {{
+                    then(fn) {{
+                        const res = fn({{
+                            addAll(items) {{
+                                addedRequests = items.map((item) =>
+                                    typeof item === "string"
+                                        ? {{ url: item, cache: "default" }}
+                                        : {{ url: item.url, cache: item.cache }}
+                                );
+                                addAllCompleted = true;
+                                return {{ then(next) {{ return next(); }} }};
+                            }}
+                        }});
+                        return res && typeof res.then === "function" ? res : {{ then(next) {{ return next(); }} }};
+                    }}
+                }};
+            }},
+            keys() {{
+                return {{
+                    then(fn) {{
+                        fn(["cc27-shell-v1", "cc27-shell-v2"]);
+                        return {{ then(next) {{ return next(); }} }};
+                    }}
+                }};
+            }},
+            delete(name) {{
+                deletedCaches.push(name);
+                return true;
+            }}
+        }};
+        const self = {{
+            addEventListener(type, handler) {{ listeners[type] = handler; }},
+            skipWaiting() {{
+                skipWaitingCalled = true;
+                skipWaitingAfterAddAll = addAllCompleted;
+            }},
+            clients: {{
+                claim() {{ claimCalled = true; }}
+            }}
+        }};
+        {sw_src}
+        listeners.install({{ waitUntil(_) {{}} }});
+        listeners.activate({{ waitUntil(_) {{}} }});
+        print(JSON.stringify({{
+            openedCache,
+            requestCount: addedRequests.length,
+            cacheModes: Array.from(new Set(addedRequests.map((r) => r.cache))),
+            skipWaitingCalled,
+            skipWaitingAfterAddAll,
+            deletedCaches,
+            claimCalled
+        }}));
+        """
+        proc = subprocess.run(
+            [str(JSC_BIN), "-e", script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            self.fail(f"jsc sw.js evaluation failed: {proc.stderr or proc.stdout}")
+        res = json.loads([line for line in proc.stdout.splitlines() if line.strip()][-1])
+        self.assertEqual(res["openedCache"], "cc27-shell-v2")
+        self.assertEqual(res["requestCount"], 11)
+        self.assertEqual(res["cacheModes"], ["reload"])
+        self.assertTrue(res["skipWaitingCalled"])
+        self.assertTrue(res["skipWaitingAfterAddAll"])
+        self.assertEqual(res["deletedCaches"], ["cc27-shell-v1"])
+        self.assertTrue(res["claimCalled"])
 
 
 if __name__ == "__main__":

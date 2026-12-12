@@ -18,7 +18,7 @@ export const STARTER_VISIONS = [
     roleId: "athlete",
     roleLabel: "Athlete",
     theme: "athlete",
-    caption: "Podium pace built in quiet morning reps.",
+    caption: "Championship jiu-jitsu built in daily mat reps.",
     isStarter: true,
     createdAt: "2027-01-01T00:00:01.000Z"
   },
